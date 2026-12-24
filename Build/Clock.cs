@@ -1,0 +1,112 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Net;
+using System.Diagnostics;
+using System.Drawing;
+using System.Windows.Forms;
+using System.Threading;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Reflection;
+[assembly: AssemblyTitle("掌控时间的神")]
+[assembly: AssemblyProduct("掌控时间的神")]
+[assembly: AssemblyVersion("1.1.0.0")]
+namespace TimeGod {
+ class Clock: ApplicationContext {
+  static string root=AppDomain.CurrentDomain.BaseDirectory;
+  static string data=Environment.GetEnvironmentVariable("TG_DATA")??Path.Combine(root,"data");
+  static string port=Environment.GetEnvironmentVariable("TG_PORT")??"17895";
+  static string title="掌控时间的神 · 开源版";
+  Process service;
+  NotifyIcon tray;
+  bool leaving=false,ready=false;
+  static string p(string file){return Path.Combine(root,file);}
+  static void OpenWindow(){
+   try{
+    string token=File.ReadAllText(Path.Combine(data,"launch.key")).Trim();
+    string where="http://127.0.0.1:"+port+"/#desk="+Uri.EscapeDataString(token);
+    string[] locations={@"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe",@"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe",@"%LocalAppData%\Microsoft\Edge\Application\msedge.exe",@"%ProgramFiles%\Google\Chrome\Application\chrome.exe"};
+    foreach(string file in locations){
+     string browser=Environment.ExpandEnvironmentVariables(file);
+     if(!File.Exists(browser))continue;
+     var b=new ProcessStartInfo(browser,"--no-first-run --no-default-browser-check --disable-sync --disable-background-networking --disable-features=msEdgeSidebarV2 --user-data-dir=\""+Path.Combine(data,"window")+"\" --app=\""+where+"\" --window-size=1420,945");
+     b.UseShellExecute=false;
+     Process.Start(b);return;
+    }
+    Process.Start(where);
+   }catch(Exception ex){MessageBox.Show("窗口启动失败，请稍后重试。\n"+ex.Message,title);}
+  }
+  ProcessStartInfo node(string command){
+   return new ProcessStartInfo(p(@"runtime\node.exe"),"--no-warnings "+command){WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardInput=true,RedirectStandardError=true};
+  }
+  void quit(){
+   leaving=true;
+   if(service!=null&&!service.HasExited){
+    try{service.StandardInput.WriteLine("quit");service.StandardInput.Close();service.WaitForExit(2000);}catch{}
+   }
+   if(tray!=null){tray.Visible=false;tray.Dispose();}
+   ExitThread();
+  }
+  Clock(){
+   Directory.CreateDirectory(data);
+   if(File.Exists(p(@"Updates\pending.tgu")))using(var u=Process.Start(node("update.mjs --apply"))){u.WaitForExit(20000);}
+   tray=new NotifyIcon(){Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath),Text=title+" · 双击打开",Visible=true};
+   var menu=new ContextMenuStrip();
+   menu.Items.Add("打开"+title,null,delegate{if(ready)OpenWindow();});
+   menu.Items.Add("打开数据文件夹",null,delegate{Process.Start(data);});
+   menu.Items.Add("退出并停止提醒",null,delegate{quit();});
+   tray.ContextMenuStrip=menu;
+   tray.DoubleClick+=delegate{if(ready)OpenWindow();};
+   tray.BalloonTipClicked+=delegate{OpenWindow();};
+   var control=new Control();var handle=control.Handle;
+   service=new Process(){StartInfo=node("server.mjs --tray"),EnableRaisingEvents=true};
+   service.OutputDataReceived+=(sender,args)=>{
+    string s=args.Data;
+    if(s==null||leaving)return;
+    control.BeginInvoke((MethodInvoker)delegate{
+     if(s.Contains("\"ready\"")){ready=true;OpenWindow();}
+     if(s.Contains("\"coach\""))tray.ShowBalloonTip(25000,"猫神来敲门","好几天没打卡啦。想一起伸个懒腰吗？今天也可以选休息日。",ToolTipIcon.Info);
+     if(s.Contains("\"remind\""))tray.ShowBalloonTip(30000,title,"有事项到提醒时间了，点击查看。",ToolTipIcon.Info);
+    });
+   };
+   service.Exited+=delegate{
+    if(!leaving)control.BeginInvoke((MethodInvoker)delegate{
+     if(leaving)return;
+     string err=service.StandardError.ReadToEnd();
+     File.WriteAllText(Path.Combine(data,"startup.log"),err,Encoding.UTF8);
+     MessageBox.Show("本地服务已停止。请检查端口 "+port+" 是否被占用，详情见 data\\startup.log。",title);quit();
+    });
+   };
+   service.Start();service.BeginOutputReadLine();
+   Microsoft.Win32.SystemEvents.SessionEnding+=delegate{quit();};
+  }
+  static int Certificate(string address,string file){
+   var ip=IPAddress.Parse(address);
+   using(var rsa=new RSACng(2048)){
+    var req=new CertificateRequest("CN="+address,rsa,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
+    var san=new SubjectAlternativeNameBuilder();
+    san.AddIpAddress(ip);req.CertificateExtensions.Add(san.Build());
+    req.CertificateExtensions.Add(new X509BasicConstraintsExtension(false,false,0,true));
+    req.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature|X509KeyUsageFlags.KeyEncipherment,true));
+    req.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(new OidCollection{new Oid("1.3.6.1.5.5.7.3.1")},false));
+    using(var cert=req.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-10),DateTimeOffset.UtcNow.AddDays(180))){
+     File.WriteAllBytes(file+".cer",cert.Export(X509ContentType.Cert));
+     File.WriteAllBytes(file+".pfx",cert.Export(X509ContentType.Pfx,""));
+    }
+   }return 0;
+  }
+  [STAThread] static int Main(string[] args){
+   if(args.Length==3&&args[0]=="--cert"){
+    try{return Certificate(args[1],args[2]);}catch{return 1;}
+   }
+   bool first;
+   using(var m=new Mutex(true,@"Local\TimeGodWindow-"+port,out first)){
+    if(!first){OpenWindow();return 0;}
+    Application.EnableVisualStyles();
+    try{Application.Run(new Clock());}catch(Exception ex){MessageBox.Show(ex.Message,title);return 1;}
+   }
+   return 0;
+  }
+ }
+}
