@@ -234,7 +234,7 @@ function tasksView(){
  const all=rows('task').sort((x,y)=>Object.keys(priorities).indexOf(x.priority||'normal')-Object.keys(priorities).indexOf(y.priority||'normal')||(x.day||'9999').localeCompare(y.day||'9999')||(x.at||'').localeCompare(y.at||''))
  const data=all.filter(r=>filter==='done'?r.done:!r.done&&(filter==='open'||filter==='due'&&r.day&&r.day<=today()||filter==='alarm'&&r.remind))
  const projects=[...new Set(data.map(x=>x.project))]
- return `<div class="flex wrap">${segment('taskFilter',{open:'未完成 '+all.filter(r=>!r.done).length,due:'今天及逾期',alarm:'提醒',done:'已完成'},filter)}<div class="grow"></div>${btn('paste','对话整理','inbox','link')+btn('batch','批量管理','list-checks','outline')+createBtn('task','新增待办')}</div>${projects.map(p=>frame(esc(p||'其他事项'),[...new Set(data.filter(x=>x.project===p).map(r=>r.line||''))].map(line=>'<details class="taskGroup" open><summary>'+esc(line||'其他任务')+'</summary>'+data.filter(x=>x.project===p&&(x.line||'')===line).map(taskRow).join('')+'</details>').join(''))).join('')||frame('任务清单',empty('list-todo',filter==='open'?'没有未完成的待办':'暂无对应记录',createBtn('task','新建待办')))}`
+ return `<div class="flex wrap">${segment('taskFilter',{open:'未完成 '+all.filter(r=>!r.done).length,due:'今天及逾期',alarm:'提醒',done:'已完成'},filter)}<div class="grow"></div>${btn('say','说一句','sparkles','link chatEntry')+btn('paste','对话整理','inbox','link')+btn('batch','批量管理','list-checks','outline')+createBtn('task','新增待办')}</div>${projects.map(p=>frame(esc(p||'其他事项'),[...new Set(data.filter(x=>x.project===p).map(r=>r.line||''))].map(line=>'<details class="taskGroup" open><summary>'+esc(line||'其他任务')+'</summary>'+data.filter(x=>x.project===p&&(x.line||'')===line).map(taskRow).join('')+'</details>').join(''))).join('')||frame('任务清单',empty('list-todo',filter==='open'?'没有未完成的待办':'暂无对应记录',createBtn('task','新建待办')))}`
 }
 function projectBars(stats){return detailTree(stats.slices,r=>cat(r.cat).name,stats.total)}
 function metrics(list){
@@ -294,7 +294,7 @@ function joyReport(a,b,monthly=false){
 }
 function shiftButtons(){
  const r=running(),mode=r?.shiftMode||(!r?'off':'busy')
- return `<div class="shiftStrip"><div class="shiftButtons">${btn('shift','上班','play',mode==='work'?'on':'','work')}${btn('shift','休息','coffee',mode==='break'?'on':'','break')}${btn('shift','下班','moon','','off')}</div><div class="grow"></div>${btn('paste','对话整理','message-square-text','link chatEntry')}${view==='month'?'':scaleButtons()}</div>`
+ return `<div class="shiftStrip"><div class="shiftButtons">${btn('shift','上班','play',mode==='work'?'on':'','work')}${btn('shift','休息','coffee',mode==='break'?'on':'','break')}${btn('shift','下班','moon','','off')}</div><div class="grow"></div>${btn('say','说一句','sparkles','link chatEntry')+btn('paste','对话整理','message-square-text','link chatEntry')}${view==='month'?'':scaleButtons()}</div>`
 }
 function showLog(){
  formRev=s.rev
@@ -449,12 +449,24 @@ function openReview(items,from,skipped=[]){
  showReview()
 }
 function showReview(){
- const lines=review.map((r,i)=>`<div class="row flex"><input type="checkbox" class="pickRow" data-idx="${i}" aria-label="选择记录" ${indices.has(i)?'checked':''}>${r.cat?dot(cat(r.cat).color):ic(r.kind==='memo'?'notebook-pen':r.remind?'bell':'list-todo')}<button class="textbtn grow" data-act="editDraft" data-id="${i}">${esc(r.title)}<small>${esc([r.newHabit?'将创建习惯':titles[r.kind]||'习惯打卡',r.day||'未排期',desc(r),r.project,r.line,r.remind&&!r.at?'提醒暂按 09:00':''].filter(Boolean).join(' · '))}</small></button>${icon('editDraft','pencil','编辑候选',i)}</div>`).join('')
+ const lines=review.map((r,i)=>`<div class="row flex"><input type="checkbox" class="pickRow" data-idx="${i}" aria-label="选择记录" ${indices.has(i)?'checked':''}>${r.cat?dot(cat(r.cat).color):ic(r.kind==='memo'?'notebook-pen':r.remind?'bell':'list-todo')}<button class="textbtn grow" data-act="editDraft" data-id="${i}">${esc(r.title)}<small>${esc([r.newHabit?'将创建习惯':titles[r.kind]||'习惯打卡',r.day||'未排期',desc(r),r.project,r.line,r.kind==='habit'?r.note:'',r.remind?(r.at?'提醒'+(r.lead?' · 提前 '+dur(r.lead):''):'提醒暂按 09:00'):''].filter(Boolean).join(' · '))}</small></button>${icon('editDraft','pencil','编辑候选',i)}</div>`).join('')
  modal('核对记录 · '+esc(origin),`<div class="note">勾选需要的记录，点标题修改。可确认部分，未选项不会写入。</div>${skipText?'<details><summary>未自动识别的原文（不写入）</summary><p class="notetext">'+esc(skipText)+'</p></details>':''}<div class="flex wrap">${[...new Set(review.map(r=>r.kind))].map(k=>tag((titles[k]||'习惯')+' '+review.filter(r=>r.kind===k).length)).join('')}</div><div class="flex wrap">${btn('choose','全选','','link','all')+btn('choose','全不选','','link','none')+btn('choose','只选时段','','link','event')+btn('choose','只选待办','','link','task')+btn('choose','只选习惯','','link','habit')}</div>${lines}`,
  '<span class="grow sub" id="ncheck">已选 '+indices.size+' / '+review.length+'</span>'+btn('close','取消')+btn('import','确认入库','check','primary'),'wide')
  $('.modalbody',sheet).scrollTop=reviewScroll
 }
 function editRow(i){reviewScroll=$('.modalbody',sheet).scrollTop;editor(review[i],i)}
+function sayBox(){
+ const sample='上午九点到十点半写方案，明天下午三点提醒我交稿，健身了三十分钟，还吃到了好吃的面包。'
+ modal('说一句',`<div class="stack"><p class="sub">像平时说话一样输入，时间、待办和小事可以一起写。</p>
+ ${area('pasteText','','','id="sayText" maxlength="12000" placeholder="例：'+sample+'" style="height:126px"')}
+ <div class="flex wrap">${btn('useExample','试试例句','sparkles','link')}<small class="grow">Ctrl + Enter 生成预览</small></div>
+ ${field('anchor','以这一天为「今天」',today(),'date','required')}<small>本机理解常见表达。没说起止的活动不填进日历，无法判断的描述留作日志候选。请核对日期、提醒和分类。</small></div>`,
+ btn('paste','粘贴对话','message-square-text','link')+'<div class="grow"></div>'+(!phone?btn('ai','用模型理解','','link'):'')+btn('localParse','本机预览','check','primary'))
+ const input=$('#sayText')
+ input.dataset.example=sample
+ input.focus()
+ input.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!e.isComposing){e.preventDefault();$('[data-act=localParse]',sheet).click()}}
+}
 function pasted(){
  modal('对话整理',`<div class="stack"><p class="sub">粘贴整段聊天、语音转写或随手记。本机先按日期、角色和明确的动作整理，自动合并完全相同的记录。建议逐条核对改口和取消事项。</p>${area('pasteText','','','style="height:31vh" maxlength="300000" placeholder="我：上午 9 点到 10 点整理文档&#10;今天健身了 30 分钟&#10;待办：给花浇水&#10;美景：窗外的晚霞"')}${field('anchor','对话里「今天」是哪天',today(),'date')}${check('includeBot','本机解析也读助手回复（可能包含未执行的建议）')}<small>原始聊天只留在当前输入框。可选模型会在再次确认后收到整段文字。</small></div>`,(!phone?btn('ai','用模型整理','sparkles','link'):'')+btn('localParse','本机整理并预览','inbox','primary'),'wide')
 }
@@ -593,6 +605,8 @@ async function dispatch(a,id='',el){
  if(a==='fullDay')return changeHours(visibleHours===24?Number(localStorage.getItem('previousHours'))||10:24)
  if(a==='filter'){hidden.has(id)?hidden.delete(id):hidden.add(id);return render(true)}
  if(a==='taskFilter'){filter=id;return render()}
+ if(a==='say')return sayBox()
+ if(a==='useExample'){const input=$('#sayText');if(input.value.trim())input.value+='\n';input.value+=input.dataset.example;input.focus();return}
  if(a==='paste')return pasted()
  if(a==='localParse'||a==='ai'){
   const raw=named('pasteText').value,anchor=named('anchor').value
@@ -614,8 +628,9 @@ async function dispatch(a,id='',el){
     }finally{el.disabled=false;el.textContent='用模型整理'}
    })
   }
-  const res=extractChat(raw,anchor,s,named('includeBot').checked)
-  return openReview(res.items,'本机整理',res.extra)
+  const spoken=!!$('#sayText')
+  const res=extractChat(raw,anchor,s,!!named('includeBot')?.checked,spoken)
+  return openReview(res.items,spoken?'自然语言':'本机整理',res.extra)
  }
  if(a==='editDraft')return editRow(+id)
  if(a==='choose'){indices=new Set(review.map((r,i)=>id==='all'||id===r.kind?i:-1).filter(i=>i>=0));return showReview()}
@@ -785,6 +800,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){closeMenu();cal?.unselect()}
  if(sheet.open||overlay.open||!s||e.target.matches('input,textarea,select'))return
+ if(e.key==='q'&&!e.ctrlKey&&!e.metaKey)dispatch('say')
  if(e.key==='n'&&!e.ctrlKey&&!e.metaKey)create()
  if(e.key==='k'&&(e.ctrlKey||e.metaKey)){e.preventDefault();showSearch()}
  if(e.key==='ArrowLeft'||e.key==='ArrowRight')if(['calendar','review','logs'].includes(section))dispatch('step',e.key==='ArrowLeft'?'-1':'1')

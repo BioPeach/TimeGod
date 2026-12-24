@@ -3,7 +3,7 @@ import path from 'node:path'
 import {verify} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
 import {spawnSync} from 'node:child_process'
-export const version='1.1.0'
+export const version='1.1.1'
 const root=import.meta.dirname
 export const files=['server.mjs','sync.mjs','store.mjs','api.mjs','assistant.mjs','update.mjs','public/index.html','public/styles.css','public/core.mjs','public/app.mjs','public/charts.mjs','public/forms.mjs','public/manifest.webmanifest','public/cat.png','public/fitness.mjs','public/projects.mjs','public/conversation.mjs','public/life.mjs','public/life.css','public/transfer.mjs','public/ical-import.mjs','public/lib/ical.mjs','public/icons.svg','public/icon.png','public/lib/calendar.js','public/lib/lunar.js','public/lib/qr.js']
 const folder=path.join(root,'Updates')

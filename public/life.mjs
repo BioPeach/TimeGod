@@ -3,7 +3,9 @@ import {fitness,sports,activities,kcal,activeDay,isFit} from './fitness.mjs'
 import {$,$$,esc,ic,btn,icon,dot,check,field,select,segment,duo,area} from './forms.mjs'
 
 const schemes={'紫藤':['#7254df','#ffffff'],'海盐':['#147c9c','#e97576'],'松林':['#17836d','#ec9458'],'莓果':['#b74a79','#349bac'],'琥珀':['#a86621','#6274d4'],'墨蓝':['#405995','#e38049']}
-const normal={primary:'#7254df',second:'#ffffff',mark:11,tint:4,contrast:45,size:14}
+const narrow=matchMedia('(max-width: 760px)')
+const phoneFont=()=>location.protocol==='https:'||narrow.matches
+const normal={primary:'#7254df',second:'#ffffff',mark:11,tint:4,contrast:45,size:14,mobileSize:12}
 export const prefs=()=>({...normal,...JSON.parse(localStorage.getItem('palette')||'{}')})
 const mode=()=>localStorage.getItem('theme')||'light'
 const sys=matchMedia('(prefers-color-scheme:dark)')
@@ -19,16 +21,17 @@ export function theme(change={}){
  const mix=(a,n,b='var(--bg)')=>'color-mix(in srgb,'+a+' '+n+'%,'+b+')'
  const accent=fg(t.primary)===(dark?'#13131a':'#ffffff')?t.primary:mix(t.primary,56,'var(--ink)')
  for(const [key,value] of Object.entries({primary:t.primary,accent:t.second,buttonInk:fg(t.primary),violet:accent,strong:mix(accent,82,'var(--ink)'),lilac:mix(accent,dark?21:12),wash:mix(accent,dark?11:6),rail:mix(t.primary,+t.tint),paper:mix(t.primary,+t.tint*.55,dark?'#17171b':'#fafafd'),hover:mix(accent,9),opacity:t.mark/100,contrast:t.contrast+'%'}))root.style.setProperty('--'+key,value)
- root.style.fontSize=t.size+'px'
+ root.style.fontSize=(phoneFont()?t.mobileSize:t.size)+'px'
  const meta=$('meta[name=theme-color]');if(meta)meta.content=dark?'#1b1b22':'#ffffff'
  for(const input of $$('[data-look]')){input.value=t[input.dataset.look];const out=input.nextElementSibling;if(out)out.textContent=input.value}
 }
 sys.addEventListener('change',()=>theme())
+narrow.addEventListener('change',()=>theme())
 export function look(){
  const t=prefs(),control=(key,label,type='color',min=0,max=100)=>`<label class="appearance">${label}<input data-look="${key}" type="${type}" value="${t[key]}" min="${min}" max="${max}"><output>${t[key]}</output></label>`
  return `<div class="stack"><div class="flex wrap">${segment('theme',{light:'浅色',dark:'深色',system:'跟随系统'},mode())}<div class="grow"></div>${btn('resetLook','恢复默认','rotate-ccw','link')}</div>
  <div class="flex wrap palettes">${Object.entries(schemes).map(([k,[a,b]])=>btn('palette',dot(a)+dot(b)+k,'','outline',k)).join('')}</div>
- ${duo(control('primary','主题色'),control('second','对比色'),control('contrast','对比色比例','range'),control('tint','背景着色','range',0,18),control('mark','猫神底图浓度','range',0,30),control('size','界面字号','range',12,19))}
+ ${duo(control('primary','主题色'),control('second','对比色'),control('contrast','对比色比例','range'),control('tint','背景着色','range',0,18),control('mark','猫神底图浓度','range',0,30),phoneFont()?control('mobileSize','手机字号','range',11,18):control('size','电脑字号','range',11,20))}
  <div class="lookSanple"><img src="/icon.png" width="58" alt=""> <div class="grow"><b>今天也有好事发生</b><span class="meter"><i style="width:78%"></i></span></div><small>实时预览</small></div></div>`
 }
 export function palette(id){
@@ -43,6 +46,7 @@ export function habitGrid(s,d){
  const cards=s.config.habits.filter(h=>!h.archived).map(h=>{
   const fit=h.id==='fitness',monthly=h.cycle==='month'
   const hits=new Set(ticks.filter(t=>t.habit===h.id).map(t=>t.day))
+  const notes=new Map(ticks.filter(t=>t.habit===h.id&&t.note).map(t=>[t.day,t.note]))
   const workouts=new Set()
   if(fit)for(const r of s.rows)if(r.training&&isFit(r,stamp())){hits.add(activeDay(r));workouts.add(activeDay(r))}
   const [from,to]=range(anchor,monthly?'month':'week')
@@ -51,7 +55,7 @@ export function habitGrid(s,d){
   const bar=monthly?'本月':short(from)+' – '+short(shift(to,-1))
   return `<article class="habitCard" style="--hc:${h.color};--hcInk:${fg(h.color)}">
   <div class="flex">${dot(h.color)}<h3 class="grow cut">${esc(h.name)}</h3><small>${monthTotal} 天</small>${icon('habitEdit','pencil','编辑目标与颜色',h.id)}</div>
-  <div class="hMonth">${week.map(w=>'<small>'+w+'</small>').join('')}${days(start,shift(start,42)).map(q=>q<a||q>=b?'<i></i>':`<button type="button" class="${q===now?'now ':''}${hits.has(q)?'checked':''}" data-act="${workouts.has(q)?'fitnessDay':'tick'}" data-id="${workouts.has(q)?q:h.id+'|'+q}" title="${q} · ${hits.has(q)?'已打卡':'点击打卡'}" aria-pressed="${hits.has(q)}" ${q>now?'disabled':''}>${+q.slice(8)}</button>`).join('')}</div>
+  <div class="hMonth">${week.map(w=>'<small>'+w+'</small>').join('')}${days(start,shift(start,42)).map(q=>q<a||q>=b?'<i></i>':`<button type="button" class="${q===now?'now ':''}${hits.has(q)?'checked':''}" data-act="${workouts.has(q)?'fitnessDay':'tick'}" data-id="${workouts.has(q)?q:h.id+'|'+q}" title="${q} · ${hits.has(q)?'已打卡'+(notes.has(q)?' · '+esc(notes.get(q)):''):'点击打卡'}" aria-pressed="${hits.has(q)}" ${q>now?'disabled':''}>${+q.slice(8)}</button>`).join('')}</div>
   <div class="flex hGoal"><small class="grow">${monthly?'每月':'每周'} ${h.target} 次</small><strong>${total} / ${h.target} ${pc===100?'✓':''}</strong></div><span class="meter"><i style="width:${pc}%"></i></span>
   <div class="flex"><small class="grow">${bar}</small>${fit?btn('workout','记录运动','dumbbell','tiny link'):btn('tick',hits.has(now)?'今天已打卡':'今天打卡',hits.has(now)?'check':'plus','tiny link',h.id+'|'+now)}</div></article>`
  })
@@ -72,13 +76,14 @@ export function fitnessPage(s,d){
  const energy=r=>kcal(r.training.met,r.training.kg,diff(r.end,r.start))
  const dayCount=days(a,b).filter(v=>f.done.has(v)||s.rows.some(r=>isFit(r,stamp())&&activeDay(r)===v)).length
  const target=s.config.habits.find(h=>h.id==='fitness'&&!h.archived&&h.cycle!=='month')?.target
+ const quick=s.rows.filter(x=>x.kind==='habit'&&x.habit==='fitness'&&x.day>=a&&x.day<b&&x.note)
  const bars=days(a,b).map(x=>list.filter(y=>activeDay(y)===x).reduce((m,r)=>m+diff(r.end,r.start),0))
  return `${coach(s,d)}
  <section class="box fitBoard"><div class="fitRing" style="--angle:${Math.min(100,dayCount*100/(target||7))}%"><div><strong>${dayCount}</strong><small> / ${target||7} 天</small></div></div>
  <div class="grow"><small>本周运动 · ${list.length} 次</small><h2>${dur(minutes)}</h2><small>活动热量 · ${withWeight.length?withWeight.reduce((m,r)=>m+energy(r),0)+' 千卡'+(list.length===withWeight.length?'':'（部分）'):'未填体重'}</small><div>连续打卡 ${f.streak} 天</div></div>
  <div class="fitWeek">${bars.map((n,i)=>btn('pick',`<small>${n||'·'}</small><i style="height:${Math.max(4,n*64/Math.max(1,...bars))}px;opacity:${n?1:.2}"></i>周${week[i]}`,'',d===shift(a,i)?'chosen':'',shift(a,i))).join('')}</div></section>
  <section class="box"><div class="flex wrap"><h3 class="grow">本周训练</h3>${!f.first&&d<=today()?btn('rest',f.rest?'取消休息日':'设为休息日','moon','link'):''}</div>
- ${list.map(r=>`<button class="row" data-act="edit" data-id="${r.id}">${ic('dumbbell')}<span class="grow">${esc(r.title)}<small>${short(r.day)} · ${r.start.slice(11)} – ${r.end.slice(11)} · ${dur(diff(r.end,r.start))}</small></span>${energy(r)==null?'':energy(r)+' 千卡'}${ic('chevron-right')}</button>`).join('')||'<p class="sub">记录一段运动，自动同步到日历与健身打卡。只点亮日期也可以。</p>'}</section>
+ ${list.map(r=>`<button class="row" data-act="edit" data-id="${r.id}">${ic('dumbbell')}<span class="grow">${esc(r.title)}<small>${short(r.day)} · ${r.start.slice(11)} – ${r.end.slice(11)} · ${dur(diff(r.end,r.start))}</small></span>${energy(r)==null?'':energy(r)+' 千卡'}${ic('chevron-right')}</button>`).join('')||'<p class="sub">记录一段运动，自动同步到日历与健身打卡。只点亮日期也可以。</p>'}${quick.map(x=>'<p class="note">'+x.day+' · 快捷打卡 · '+esc(x.note)+'</p>').join('')}</section>
  <small>快捷打卡只记天数。跨夜运动按结束日打卡，日历仍按实际时间拆分。连续 ${f.rules.days} 天未打卡，在 ${f.rules.at} 后扣 ${f.rules.cost} SAN，当天补记或休息即恢复。</small>`
 }
 

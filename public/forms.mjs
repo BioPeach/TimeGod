@@ -25,7 +25,7 @@ export function inputs(kind,r,config,date,projects){
  const reminder=`<div class="alarm">${check('remind','设置提醒',r.remind??kind==='birthday')}<div class="duo delay">${field('lead','提前',lead/unit,'number','min="0" max="525600" required')}${select('unit','单位',unit,{1:'分钟',60:'小时',1440:'天'})}</div><small>提前 0 分钟即准时提醒，未指定时刻按 09:00。</small></div>`
  const notes=area('note',kind==='review'?'我的总结':'详细记录',r.note,'placeholder="补充过程、想法或遗留问题…"')
  const privacy=r.importRef?'<small>从日历迁入的记录保持私密，助手不可读取。</small>':check('private','私密 · 对助手隐藏',r.private)
- if(kind==='habit')return field('title','习惯名称',r.title,'text','maxlength="22" required')+field('day','打卡日期',d,'date','required max="'+today()+'"')+'<small>新习惯会在确认后创建，默认目标每周三次，可在习惯页调整。</small>'
+ if(kind==='habit')return field('title','习惯名称',r.title,'text','maxlength="22" required')+field('day','打卡日期',d,'date','required max="'+today()+'"')+area('note','本次打卡备注',r.note)+'<small>新习惯会在确认后创建，默认目标每周三次，可在习惯页调整。</small>'
  if(kind==='review')return notes
  if(kind==='birthday')return title+select('calendar','历法',r.lunar?'lunar':'solar',{solar:'公历（阳历）',lunar:'农历（阴历）'})+duo(field('month','月',r.month||+d.slice(5,7),'number','required min="1" max="12"'),field('num','日',r.num||+d.slice(8),'number','required min="1" max="31"'))+check('leap','仅在对应闰月过生日（农历）',r.leap)+timeField(r.at||'09:00','当日基准时刻')+reminder+notes+'<small>每年换算。遇无对应日期的年份会跳过。</small>'
  if(kind==='count')return title+duo(dateField(d),timeField(r.at||'09:00'))+'<small>未来显示倒计时，过去自动转为已过天数。</small>'+reminder+notes
