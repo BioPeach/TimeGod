@@ -1,16 +1,16 @@
 <div align="center">
-<img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/public/icon.png" width="96" alt="戴着小皇冠、抱着时钟的猫神">
+<img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.4/public/icon.png" width="96" alt="戴着小皇冠、抱着时钟的猫神">
 <h1>掌控时间的神 · TimeGod</h1>
-<p><strong>日历上画一段时间，专注有了归属，日志也有了第一行。</strong></p>
-<p>Windows 本地日历　·　专注计时　·　项目与待办　·　手机联动　·　可选 AI 助手</p>
-<p><a href="https://github.com/BioPeach/TimeGod/releases/download/v1.2.2/TimeGod-1.2.2-win-x64.zip"><strong>下载 Windows x64 完整包</strong></a>　｜　<a href="https://github.com/BioPeach/TimeGod/releases/latest">最新发布</a>　｜　<a href="docs/mobile.md">手机配对图解</a>　｜　<a href="使用说明.md">操作手册</a>　｜　<a href="API.md">接入助手</a></p>
+<p><strong>今天做了什么，什么让你恢复了精力？打开日历，看看抱着时钟的猫神。</strong></p>
+<p>Windows 本地日历　·　SAN 自定义评分　·　专注与项目　·　习惯打卡　·　手机联动　·　可选 AI 助手</p>
+<p><a href="https://github.com/BioPeach/TimeGod/releases/download/v1.2.4/TimeGod-1.2.4-win-x64.zip"><strong>下载 Windows x64 完整包</strong></a>　｜　<a href="https://github.com/BioPeach/TimeGod/releases/latest">最新发布</a>　｜　<a href="docs/mobile.md">手机配对图解</a>　｜　<a href="使用说明.md">操作手册</a>　｜　<a href="API.md">接入助手</a></p>
 </div>
 
-周五收工，打开这一周。周一在河边采风，周二画了三版草图，周三晚上又改了一遍照片墙。**做《城市图鉴》到底用了多久？哪天最适合坐下来画画？那段傍晚散步的时间记上了吗？**
+周日午后，打开《城市图鉴》。周一收集素材，周二画版式，周三晚上又改了一遍照片墙。**这个项目花了多久？周六的 SAN 为什么一下子涨到了 125 分？**
 
-在 TimeGod 里，点项目就能看每天的进展，点一格颜色就能找回那一小时。散步只要在日历里记一次，运动记录和健身习惯都会跟着亮起来。
+点项目看每天的进展，点折线上的笑脸回到那一天。日历里记一次傍晚散步，运动记录和健身习惯就一起亮起来。至于散步、画画、看电影各值几分，[你可以自己定](#san-自定义评分)。
 
-![七天日历中的城市图鉴项目，左侧是导航与月历，红色标记指向此刻](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/calendar.png)
+![七天日历中的城市图鉴项目，左侧是导航与月历，红色标记指向此刻](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.4/docs/calendar.png)
 
 > 图中是虚构项目《城市图鉴》的一周。所有演示均来自独立的测试数据。第一次启动时，可以从自己的第一条记录开始。日历和统计使用北京时间。
 
@@ -19,7 +19,53 @@
 1. 在 [Releases](https://github.com/BioPeach/TimeGod/releases/latest) 的 **Assets** 里下载文件名以 `-win-x64.zip` 结尾的完整包。GitHub 自动生成的 Source code 仅供开发。
 2. 将压缩包完整解压到有写入权限、自己保管的文件夹。双击 **掌控时间的神.exe**。包内提供运行时，无需另装 Node.js，日常记录无需注册。
 3. 在日历空白处拖出一段时间，或者按 **Q** 说一句。想从手机开始，打开电脑「设置与连接 → 手机与同步」，照[手机联动指南](docs/mobile.md)操作。
-4. 使用过旧版，先做备份，再按[升级说明](使用说明.md#旧版怎样更新)操作。1.2.2 的窗口尺寸适配和专注完成托盘提示需要新版启动器，推荐使用完整包。
+4. 用过旧版？请先备份，再按[升级说明](使用说明.md#旧版怎样更新)操作。升级会保留已保存的分值和结算时间。想试试下方的示例，可以直接在设置里调。
+
+## SAN 自定义评分
+
+SAN 是你给自己定的一把精力尺。有人画完两小时插画神清气爽，也有人需要去楼下走一圈。打开 **设置与连接 → 外观与计分**，把让你恢复精力的活动设为「加分」，费神的设为「扣分」，不想评的填 0。每个分类都可以单独设置。
+
+![抱着时钟的猫神和十种彩色表情，从崩溃、炸毛、低落一路到雀跃、心花怒放和闪耀](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.4/docs/san-moods.png)
+
+### 一天怎样从 80 分走到 106 分
+
+假设今天只发生了下面这几件计分的事。用新安装的默认规则，猫神会这样记账。
+
+| 今天发生了什么 | 这一笔 | 当天 SAN |
+| --- | ---: | ---: |
+| 早上打开日历 | 每天从 80 分开始 | 80 |
+| 花两小时整理资料，分类选「工作」 | 2 × −3 | 74 |
+| 勾掉「把样稿发给编辑」 | +2 | 76 |
+| 在快乐月历记下新出炉的面包 | +5 | 81 |
+| 傍晚散步，完成当天第一次运动 | +10 | 91 |
+| 看完一部 90 分钟的电影，分类选「娱乐」 | 1.5 × 10 | **106 · 雀跃** |
+
+明天仍从 80 分开始。**实际分数可以为负，也可以超过 100**。猫神、时钟和彩色表情从 −40 到 140 每 20 分换一档，共十档。分数超出这个范围，表情停在两端，数字继续变化。
+
+### 把规则调成自己的
+
+| 在「外观与计分」里找到 | 可以改什么 |
+| --- | --- |
+| **时间分类与 SAN 加减分** | 给每个分类选加分或扣分，填每小时的分值，点「保存分类」。娱乐默认每小时 +10，半小时就加 5。也可以新增「画画」，设为每小时 +4 |
+| **运动与 SAN → 设置运动计分** | 健身当天默认 +10，每天只奖励一次。连续没健身时，默认每天结束后依次扣 2、4、6、8、10 分。健身或设休息日后重新计数。奖励、首日扣分、每天增加的扣分和结算时间都能改 |
+| **SAN 计分规则** | 改每天起始分、美食、美景、小确幸、工作成果和完成待办的奖励，点「保存规则」。不想让完成待办影响分数，就把这一项调到 0 |
+
+<details>
+<summary>展开看每个分类怎样切换加分和扣分</summary>
+
+![学习和工作每小时各扣 3 分，娱乐每小时加 10 分，其他分类填 0](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.4/docs/san-rules.png)
+
+</details>
+
+**改规则会重算历史分数**，日历原文和时长保持不变。补记一次健身，从那天往后的连续天数也会更新。想每天固定扣分，或只奖励运动、不扣分，见[运动计分示例](使用说明.md#运动怎样结算)。
+
+### 点笑脸，回到那一天
+
+打开 **时间总结**，周和月看每天的 SAN，年看每个月的日均分。比如图中的周六，点一下 125 分的爱心眼，再点「查看当天」，就能在「快乐与 SAN → 分值明细」找到每一笔加减分。年视图先点「查看当月」，再选日期。
+
+![一周的 SAN 折线，周五 85.5 分，周六 125 分，七天平均 96.9 分](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.4/docs/san-trend.png)
+
+年均分按实际计入的天数计算。未来日期和没有记录、也没有结算分数的日子留空，不按 0 分算。
 
 ## 从一句话到四条记录
 
@@ -37,7 +83,7 @@
 <details>
 <summary>展开看一次真实的本机解析预览</summary>
 
-![四条候选，可点标题修改，也能只保留待办](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/conversation.png)
+![四条候选，可点标题修改，也能只保留待办](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.4/docs/conversation.png)
 
 </details>
 
@@ -47,7 +93,7 @@
 
 - **看一段，或看一个月。** 在日、七天、月视图之间切换。小月历定位日期，拖动底部日期条逐天平移。红色时刻标记对齐今天，左边每小时一格。按 `Ctrl` 加滚轮或用加减按钮，在 2 到 24 小时之间缩放。
 - **拖出起止时间。** 日和七天视图单击空白处不会打断浏览。框选后再写标题，已有时间块可以点开修改、拖动或拉长。窄格里的标题会换行、缩小字号，极短的格子可点开看全文。
-- **九种颜色由你定义。** 学习、创作、工作、娱乐、睡眠、通勤、运动、语言、社交是新安装的起点。点分类隐藏或显示，点调节图标改名称、颜色和每小时的 SAN 消耗。也能加自己的分类。
+- **九种颜色由你定义。** 学习、创作、工作、娱乐、睡眠、通勤、运动、语言、社交是新安装的起点。点分类隐藏或显示，点调节图标改名称、颜色和每小时的 SAN 加减分。也能加自己的分类。
 - **需要工作节奏时，点上班、休息、下班。** 切换会收好上一段。下班时可核对完成项、成果、未完任务与明日第一件事，改好后存为一篇私密日志。
 - **已经有多年记录？** 可以把 Apple 日历的 `.ics` 或四列文本按范围迁入，预览、映射分类、查重后勾选。只做一次性导入，详见[旧日历迁移](日历迁移.md)。
 
@@ -55,7 +101,7 @@
 
 给《城市图鉴》建一个项目，把「采风、观察」归入实地记录，把「插画、排版」归入创作。以后在对应日历分类下写「老桥采风」，打开专注页，就能看到匹配的项目。也可以在日历事件里直接指定大项目和小项目。
 
-![专注页的计时器、项目选择和一周投入计划](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/focus.png)
+![专注页的计时器、项目选择和一周投入计划](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.4/docs/focus.png)
 
 **选一种开始方式。** 写作时间不确定就用正计时。只想画一张草图，点 10、20、30、45 或 60 分钟立即开始，也能输入自定分钟数。中途接电话可以暂停，回来后继续。桌面窗口关掉，只要电脑仍在运行托盘服务，倒计时仍能结算。
 
@@ -66,7 +112,7 @@
 <details>
 <summary>展开看累计投入、三个月热力图、项目占比与实测时长</summary>
 
-![投入统计中的日历归类和实际计时分别显示](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/investment.png)
+![投入统计中的日历归类和实际计时分别显示](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.4/docs/investment.png)
 
 </details>
 
@@ -77,13 +123,13 @@
 <details>
 <summary>看看清单里的项目、优先级、拖动手柄和计时按钮</summary>
 
-![待办按项目和小项目排列，可拖动排序](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/tasks.png)
+![待办按项目和小项目排列，可拖动排序](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.4/docs/tasks.png)
 
 </details>
 
 **工作日志**　周五打开「每周」，展开《城市图鉴》，七天的工作都在项目下。点周三，切到当天的起止时间、标题、备注和手记。还可以按周查找，决定哪些分类计入工时。想带走某一天的记录，展开当天点「导出当天」，预览后保存 Word 或纯文本。默认不包含私密记录、导入日历和备注。
 
-![展开一个项目就能按日回看进度](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/logs.png)
+![展开一个项目就能按日回看进度](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.4/docs/logs.png)
 
 ## 这一周，时间去了哪里
 
@@ -91,12 +137,12 @@
 
 **试着找一找，哪几天的下午被会议占住了？** 时间块每格代表一小时，颜色取占时最长的分类。点进格子可以看细节。统计会把跨夜时段拆到两天，排除未来时间和全天事项。
 
-![每小时一格，点击颜色查看当时的记录](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/hours.png)
+![每小时一格，点击颜色查看当时的记录](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.4/docs/hours.png)
 
 <details>
-<summary>展开看时间总结里的文字概览和日历占比</summary>
+<summary>展开看时间总结里的概览和 SAN 起伏</summary>
 
-![按周统计的概览和分类环形图](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/review.png)
+![按周统计的概览、猫神和 SAN 折线](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.4/docs/review.png)
 
 </details>
 
@@ -107,27 +153,29 @@
 | 这个月读了几晚书 | 给习惯设每周或每月目标，挑一种颜色。在小月历补打、取消或归档，进度条跟着变 |
 | 下班后的 30 分钟散步 | 日历选「运动」，时间结束后同步点亮「习惯打卡 → 健身」和「运动打卡」。修改、撤销会一起重算。也可以单记训练、设休息日、调猫神提醒 |
 | 今天的好心情 | 美食、美景、工作成果和小确幸各有颜色。点快乐月历看当天，展开类型找回那杯柚子茶 |
-| 给精力算一笔账 | SAN 每天重置。举例说，起始 80 分，工作两小时扣 6 分，甜点加 5 分，完成一条待办加 2 分，结果是 81 分。上限、消耗和奖励都能改 |
+| 找到让自己恢复精力的活动 | 看最近七天的 SAN，选一天展开分值明细。想换一套标准，点「计分规则」就能调 |
 | 不能错过的日子 | 公历和农历生日可提前提醒。重要日会倒数，过了那天还能看到已经过去多久。点铃铛查到期事项，按需生成只带时间和通用类型的提醒文件 |
 
 <details>
 <summary>展开看习惯月历、运动统计和快乐月历</summary>
 
-![六张不同目标的习惯月历](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/habits.png)
+![六张不同目标的习惯月历](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.4/docs/habits.png)
 
-![日历时段与手动训练合在同一张运动记录中](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/fitness.png)
+![日历时段与手动训练合在同一张运动记录中](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.4/docs/fitness.png)
 
-![快乐的来源与七天 SAN 曲线](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/san.png)
+![快乐的来源与七天 SAN 曲线](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.4/docs/san.png)
 
 </details>
 
 ## 电脑放在书桌上，日历带在身边
 
-<img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/mobile.png" width="224" align="right" alt="手机七天日历和底部导航">
+<img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.4/docs/mobile.png" width="224" align="right" alt="手机七天日历和底部导航">
 
 **在家**　让手机和电脑接入同一个可信局域网。电脑打开「设置与连接 → 手机与同步」，选电脑地址，生成二维码。手机相机扫码，核对地址和证书指纹，输入电脑显示的 8 位一次性配对码。iPhone 可先把页面添加到主屏幕，再从图标配对。
 
 **在外**　两端安装并登录同一个 Tailscale 私网。确认设备列表里既有手机也有 Windows 电脑，回到 TimeGod 重新进入「手机与同步」，选 **电脑** 的 `100.` 开头地址，再配对。
+
+**手机改时间**　长按日程拖到新时间，或拖动边缘调整时长。先对照「原时间」和「调整后」，再点「确认调整」。误拖就点「取消」，原来的安排不会变。
 
 **同时编辑**　手机和电脑直接读写同一份数据。同一条记录改重了，会列出「电脑已保存」和「提交后」供你选择。重新配对只恢复访问权限。电脑须保持开机、联网、托盘运行。手机端暂不支持离线保存或独立后台推送。
 

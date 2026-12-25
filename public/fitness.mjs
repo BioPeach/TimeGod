@@ -9,7 +9,7 @@ export const sports={
  '球类与户外':[['badminton','羽毛球',5.5],['tennis','网球',7.3],['table','乒乓球',4],['basket','篮球',6],['soccer','足球',7],['volley','排球',4],['climb','攀岩',5.8],['ski','滑雪',5.3],['skate','滑冰',5.5],['other','其他运动',3.5]]
 }
 export const activities=Object.fromEntries(Object.values(sports).flat().map(([id,name,met])=>[id,{name,met}]))
-export const coachDefaults={kg:null,days:3,at:'18:00',bonus:5,cost:4,notify:true}
+export const coachDefaults={kg:null,days:3,at:'24:00',bonus:10,cost:2,step:2,notify:true}
 export const kcal=(met,kg,minutes)=>kg?Math.round(Math.max(0,met-1)*kg*minutes/60):null
 // A completed calendar block is itself the check-in. Never persist a shadow habit or change the event editor.
 export const isWorkout=(r,now=stamp())=>!!(r.kind==='event'&&(r.training||r.cat==='sport')&&!r.allDay&&!r.running&&r.start&&r.end&&r.start<r.end&&r.end<=now)
@@ -59,12 +59,23 @@ export function fitness(rows,c,d,now=stamp()){
   if(day===d&&(!first||r.kind==='event'&&first.kind!=='event'))first=r
  }
  const since=rules.since||now.slice(0,10)
- const idle=Math.max(0,len(last>since?last:since,d))
+ // A workout or rest resets the counter even when backfilled before installation.
+ // Before the first entry, count from first use, never from an arbitrary date in history.
+ const idle=d>now.slice(0,10)?0:last?len(last,d):Math.max(0,len(since,d)+1)
  const rest=rests.has(d)&&!first
- const overdue=!first&&!rest&&idle>=rules.days&&d+'T'+rules.at<=now
+ const cutoff=rules.at==='24:00'?shift(d,1)+'T00:00':d+'T'+rules.at
+ const settled=idle>0&&!first&&!rest&&cutoff<=now
+ const overdue=settled&&idle>=rules.days
+ const penalty=settled?Number((rules.cost+(idle-1)*rules.step).toFixed(1)):0
  let streak=0
  for(let j=d;done.has(j);j=shift(j,-1))streak++
  const praise=streak>=30?'连续 '+streak+' 天！本喵把金冠借你戴一戴。':streak>=7?'连续 '+streak+' 天，已经把运动变成了日常。真了不起！':streak>=2?'连续 '+streak+' 天啦！你又兑现了和自己的约定。':first?.kind==='event'?'这 '+diff(first.end,first.start)+' 分钟，是你认真给自己的礼物。做得漂亮！':'今天的运动打卡成功，给你盖一枚猫爪印！'
  const message=first?praise:rest?'今天安心休息吧。猫神也要晒晒太阳。':overdue?'已经 '+idle+' 天没有运动打卡了。要一起伸个懒腰吗？累了就选休息日。':'今天想怎么动一动？散个步，也值得记上一笔。'
- return {first,rest,overdue,idle,message,streak,done,rules,delta:first?rules.bonus:overdue?-rules.cost:0}
+ return {first,rest,overdue,idle,message,streak,done,rules,delta:first?rules.bonus:penalty?-penalty:0}
+}
+// At midnight the settled score belongs to yesterday. Suppress reminders after today's check-in.
+export function fitnessReminder(rows,c,now=stamp()){
+ const day=now.slice(0,10),current=fitness(rows,c,day,now)
+ if(current.rules.at!=='24:00'||current.first||current.rest||!current.rules.notify)return current
+ return fitness(rows,c,shift(day,-1),now)
 }

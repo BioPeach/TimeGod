@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import {mkdtempSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
-import {defaults,san,summary} from '../public/core.mjs'
-import {activities,kcal,fitness,workoutList,isWorkout} from '../public/fitness.mjs'
+import {defaults,san,sanTier,sanSeries,sanOverview,summary} from '../public/core.mjs'
+import {activities,kcal,fitness,fitnessReminder,workoutList,isWorkout} from '../public/fitness.mjs'
 import {extractChat,bindHabits,planBatch} from '../public/conversation.mjs'
 import {readCalendars} from '../public/ical-import.mjs'
 import {changeShift,classify,shiftLog,orderedTasks,moveTaskOrder} from '../public/projects.mjs'
@@ -16,13 +16,13 @@ c.habits[0].cycle='month';c.habits[0].target=20
 assert.equal(rules(c).habits[0].target,20)
 assert.throws(()=>rules({...c,habits:[{...c.habits[0],cycle:'week'}]}))
 const at='2024-01-04T18:15',d=at.slice(0,10)
-assert.equal(san([],c,d,at).value,76)
+assert.equal(san([],c,d,at).value,80)
 assert.equal(san([],c,d,d+'T17:59').value,80)
 assert.equal(san([{kind:'rest',day:d}],c,d,at).value,80)
 assert.equal(kcal(5,60,30),120);assert.equal(kcal(5,null,20),null)
 assert(Object.keys(activities).length>30)
 const session={kind:'event',title:'测试运动',start:d+'T11:00',end:d+'T11:30',training:{kg:60,type:'walk',met:5}}
-assert.equal(san([session,{kind:'habit',habit:'fitness',day:d}],c,d,at).value,85)
+assert.equal(san([session,{kind:'habit',habit:'fitness',day:d}],c,d,at).value,90)
 assert.equal(fitness([session],c,d,at).streak,1)
 commit({rev:0,items:[session],config:c})
 assert.throws(()=>commit({rev:1,items:[session]}))
@@ -74,10 +74,10 @@ const gym={kind:'habit',habit:'fitness',day:d}
 assert.equal(fitness([hiit],c,d,hiit.end).first,hiit)
 assert.equal(fitness([hiit],c,d,hiit.start).first,null)
 assert.equal(fitness([gym,hiit,session],c,d,at).done.size,1)
-assert.equal(san([hiit,session,gym],c,d,at).value,85)
+assert.equal(san([hiit,session,gym],c,d,at).value,90)
 assert.equal(fitness([{kind:'rest',day:d},hiit],c,d,at).first,hiit)
 assert.equal(fitness([hiit],c,d,at).overdue,false)
-assert.equal(fitness([],c,d,at).overdue,true)
+assert.equal(fitness([],c,d,at).overdue,false)
 for(const change of [{allDay:true},{running:true},{cat:'work'},{kind:'task'},{end:d+'T19:00'},{end:hiit.start}]){
  const edited={...hiit,...change}
  assert.equal(isWorkout(edited,at),false)
@@ -198,4 +198,81 @@ console.log('PASS · 九分类兼容、自动跨项目、暂停、计时恢复�
  commit({rev:state().rev,undo:true})
  assert.deepEqual(state().config.taskOrder,order)
  console.log('PASS · 待办可见项排序、保留筛选位置、保存与撤销、冲突保护')
+}
+{
+ const end='2024-01-05T00:00',last='2024-01-04T23:59'
+ const points=v=>v.map(x=>sanTier(x))
+ assert.deepEqual(points([-999,-40,-20,0,20,40,60,80,100,120,140,950]),[0,0,1,2,3,4,5,6,7,8,9,9])
+ assert.deepEqual(points([-20.1,-.1,19.9,39.9,59.9,79.9,99.9,119.9,139.9]),[0,1,2,3,4,5,6,7,8])
+ const idle=['2024-01-01','2024-01-02','2024-01-03',d]
+ assert.deepEqual(idle.map(date=>fitness([],c,date,end).delta),[-2,-4,-6,-8])
+ assert.equal(fitness([],c,d,last).delta,0)
+ assert.equal(fitness([],c,'2023-12-31',end).delta,0)
+ assert.equal(fitnessReminder([],c,end).overdue,true)
+ assert.equal(fitnessReminder([{...gym,day:'2024-01-05'}],c,end).overdue,false)
+ assert.equal(fitness([{kind:'rest',day:d}],c,d,end).delta,0)
+ assert.equal(fitness([{kind:'rest',day:'2024-01-03'}],c,d,end).delta,-2)
+ assert.equal(fitness([{...gym,day:'2024-01-02'}],c,d,end).delta,-4)
+ assert.equal(fitness([gym,hiit,session],c,d,end).delta,10)
+ const cfg=structuredClone(c)
+ cfg.exercise={...cfg.exercise,bonus:12,cost:1,step:.5,at:'17:30',days:2}
+ assert.equal(fitness([],rules(cfg),d,at).delta,-2.5)
+ assert.equal(fitness([gym],rules(cfg),d,at).delta,12)
+ assert.equal(fitness([],rules(cfg),d,d+'T17:29').delta,0)
+ assert.throws(()=>rules({...cfg,exercise:{...cfg.exercise,at:'24:01'}}))
+ assert.throws(()=>rules({...cfg,exercise:{...cfg.exercise,step:-1}}))
+ const play={kind:'event',title:'SECRET-PRIVATE',cat:'fun',start:d+'T10:00',end:d+'T13:00',note:'hidden-note',project:'hidden-project'}
+ // Keep the walkthrough in the guide in sync with the defaults.
+ const sampleDay=[
+  {kind:'event',cat:'work',start:d+'T09:00',end:d+'T11:00'},
+  {kind:'task',done:d},
+  {kind:'joy',day:d,at:'12:00',tag:'food',mult:1},
+  {kind:'event',cat:'sport',start:d+'T17:30',end:d+'T18:00'},
+  {...play,start:d+'T20:00',end:d+'T21:30'}
+ ]
+ const checkpoints=['11:00','11:15','12:00','18:00','21:30']
+ assert.deepEqual(checkpoints.map((time,i)=>san(sampleDay.slice(0,i+1),c,d,d+'T'+time).value),[74,76,81,91,106])
+ assert.equal(san(sampleDay,c,d,end).value,106)
+ assert.equal(sanTier(106),7)
+ const flat={...c,exercise:{...c.exercise,cost:1,step:0}}
+ assert.deepEqual(idle.map(day=>fitness([],flat,day,end).delta),[-1,-1,-1,-1])
+ const rewardOnly={...flat,exercise:{...flat.exercise,cost:0}}
+ assert.equal(fitness([],rewardOnly,d,end).delta,0)
+ assert.equal(fitness([gym],rewardOnly,d,end).delta,10)
+ assert.equal(san([play],c,d,at).value,110)
+ assert.equal(san([play],c,d,d+'T10:30').value,85)
+ assert.equal(san([play,play],c,d,at).value,110)
+ assert.equal(san([{...play,allDay:true}],c,d,at).value,80)
+ assert.equal(san([{...play,start:'2024-01-03T23:00',end:d+'T00:30'}],c,d,at).value,85)
+ const changed=structuredClone(c)
+ changed.categories.find(x=>x.id==='fun').cost=45
+ assert.equal(san([play],rules(changed),d,at).value,-55)
+ changed.categories.find(x=>x.id==='fun').cost=-25
+ assert.equal(san([play],rules(changed),d,at).value,155)
+ changed.san.start=-123;assert.equal(san([],rules(changed),d,at).value,-123)
+ changed.san.start=220;assert.equal(san([],rules(changed),d,at).value,220)
+ changed.categories.push({id:'newCat',name:'hidden-name',cost:-3,color:'#afafa0'})
+ const test=[{...play,private:true},{...play,cat:'newCat',start:d+'T13:30',end:d+'T14:30'},{...gym,title:'hidden-exercise'}]
+ const safe=sanSeries(test,changed,'2024-01-01',at)
+ assert.equal(safe.length,7);assert.equal(safe[3].value,308)
+ assert.deepEqual(safe[3].causes,[{reason:'私人记录',delta:75},{reason:'运动奖励',delta:10},{reason:'其他活动',delta:3}])
+ assert.equal(safe[4].value,null)
+ const later={...c,exercise:{...c.exercise,since:'2024-02-01'}}
+ const reset=[{...gym,day:'2023-12-31'},{...gym,day:'2024-01-06'}]
+ assert.deepEqual(['01','02','03','04','05','06','07','08'].map(x=>fitness(reset,later,'2024-01-'+x,'2024-02-15T12:00').delta),[-2,-4,-6,-8,-10,10,-2,-4])
+ const chart=sanOverview(reset,later,'2024-01-01','2024-01-08','2024-02-15T12:00')
+ assert.deepEqual(chart.points.map(p=>p.value),[78,76,74,72,70,90,78])
+ assert.equal(chart.avg,76.9)
+ const withEmpty={...c,exercise:{...c.exercise,since:'2025-01-01'}}
+ const year=sanOverview([play,{...play,start:'2024-02-03T01:00',end:'2024-02-03T02:00'},{...play,start:'2024-02-04T01:00',end:'2024-02-04T02:00'}],withEmpty,'2024-01-01','2025-01-01','2024-02-17T11:00')
+ assert.equal(year.avg,96.7)
+ assert.equal(year.count,3)
+ assert.equal(year.points.length,12)
+ assert.deepEqual(year.points.slice(0,3).map(x=>x.value),[110,90,null])
+ assert.equal(sanOverview([],withEmpty,'2024-02-01','2024-03-01',at).points.length,29)
+ assert.deepEqual(sanSeries([{...hiit,private:true}],c,d,at)[0].causes,[{reason:'私人记录',delta:10}])
+ assert.equal(sanSeries([],c,d,last)[0].value,null)
+ assert.equal(sanSeries([],c,d,end)[0].value,72)
+ assert(!/hidden|SECRET|T10:00|newCat/.test(JSON.stringify(safe)))
+ console.log('PASS · SAN 双向计分、十档表情、跨午夜递增、补记和折线统计')
 }

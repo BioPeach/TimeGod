@@ -33,10 +33,10 @@ function key(k){need(typeof k==='string'&&/^[a-zA-Z][\w-]{0,60}$/.test(k)&&!Obje
 export function rules(c){
  c=upgrade(c)
  const f=c.exercise
- need(validDay(f.since)&&validTime(f.at),'请核对运动提醒日期和时间')
- const out={san:{},exercise:{since:f.since,at:f.at,kg:f.kg==null?null:number(f.kg,600,1),days:number(f.days,365,1,true),cost:number(f.cost,1000),bonus:number(f.bonus,1000),notify:!!f.notify}}
- for(const k in defaults.san)out.san[k]=number(c.san[k],10000)
- need(out.san.ceiling>0&&out.san.start<=out.san.ceiling,'SAN 上限应大于 0 且至少为起始值')
+ need(validDay(f.since)&&(f.at==='24:00'||validTime(f.at)),'请核对运动提醒日期和时间')
+ const out={san:{},exercise:{since:f.since,at:f.at,kg:f.kg==null?null:number(f.kg,600,1),days:number(f.days,365,1,true),cost:number(f.cost,1000),step:number(f.step,1000),bonus:number(f.bonus,1000),notify:!!f.notify}}
+ // Legacy ceiling is retained in backups but no longer limits starting or actual scores.
+ for(const k in defaults.san)out.san[k]=number(c.san[k]??defaults.san[k],10000,k==='start'?-10000:0)
  for(const k of ['categories','habits']){
   // Allow room for new built-in categories when upgrading a full list.
   const limit=k==='categories'?50:40
@@ -46,7 +46,7 @@ export function rules(c){
    const id=key(x.id),name=str(x.name,22)
    need(name&&/^#[0-9a-fA-F]{6}$/.test(x.color)&&!seen.has(id),'请检查名称、颜色和编号')
    seen.add(id)
-   return {id,name,color:x.color,...(k==='categories'?{cost:number(x.cost,1000)}:{cycle:x.cycle==="month"?"month":"week",target:number(x.target,x.cycle==="month"?31:7,1,true),archived:!!x.archived})}
+   return {id,name,color:x.color,...(k==='categories'?{cost:number(x.cost,1000,-1000)}:{cycle:x.cycle==="month"?"month":"week",target:number(x.target,x.cycle==="month"?31:7,1,true),archived:!!x.archived})}
   })
   if(k==='categories')need(defaults.categories.every(o=>seen.has(o.id)),'需保留基础分类')
  }

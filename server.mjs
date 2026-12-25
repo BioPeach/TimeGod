@@ -1,4 +1,4 @@
-import {fitness} from './public/fitness.mjs'
+import {fitnessReminder} from './public/fitness.mjs'
 import fs from 'node:fs'
 import http from 'node:http'
 import https from 'node:https'
@@ -162,7 +162,7 @@ function schedule(){
  const seen=get('seen',{})
  let changed=false
  const s=state(),now=stamp(),date=now.slice(0,10)
- const f=fitness(s.rows,s.config,date,now)
+ const f=fitnessReminder(s.rows,s.config,now)
  if(f.rules.notify&&f.overdue&&seen.coach!==date){
   seen.coach=date;changed=true;notify({type:'coach'})
  }

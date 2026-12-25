@@ -1,9 +1,9 @@
-import {theme,palette,look,habitGrid,habitEditor,coach,fitnessPage,workoutForm,estimate,workoutData,coachForm} from './life.mjs'
-import {fitness,activeDay,isWorkout,workoutList} from './fitness.mjs'
+import {theme,palette,look,habitGrid,habitEditor,coach,fitnessPage,workoutForm,estimate,workoutData,coachForm,exerciseExample,sanMood} from './life.mjs'
+import {fitness,fitnessReminder,activeDay,isWorkout,workoutList} from './fitness.mjs'
 import {focusMatch,currentBlock,invested,focusTime,focusClock,projectSummary,eventCount,logbook,logParagraphs,logText,classify,priorities,spans,changeShift,shiftLog,groupSlices,orderedTasks,moveTaskOrder} from './projects.mjs'
 import {workDocument,downloadLog,calendarBox,previewFiles,saveFiles,showFiles,releaseFiles} from './transfer.mjs'
 import {planBatch,extractChat,prepareChat,bindHabits} from './conversation.mjs'
-import {today,stamp,shift,short,monday,weekday,pad,hm,len,mday,days,week,range,moveMonth,plus,diff,spanEvent,summary,san,joys,occasions,alerts,defaults,dur,validDay,reminderCalendar} from './core.mjs'
+import {today,stamp,shift,short,monday,weekday,pad,hm,len,mday,days,week,range,moveMonth,plus,diff,spanEvent,summary,san,sanSeries,sanOverview,joys,occasions,alerts,defaults,dur,validDay,reminderCalendar} from './core.mjs'
 import {$,$$,esc,ic,btn,icon,dot,check,field,select,segment,duo,area,titles,inputs,valueOf,parse} from './forms.mjs'
 import {plots,ring,hoursTable,stacked} from './charts.mjs'
 const sheet=$('#sheet'),overlay=$('#overlay'),sidebar=$('#sidebar'),topbar=$('#top'),body=$('#body')
@@ -118,8 +118,10 @@ function miniCalendar(){
 }
 function side(){
  const data=san(s.rows,s.config,today()),nt=rows('task').filter(r=>!r.done).length
+ const m=sanMood(data.value)
+ document.documentElement.style.setProperty('--cat-art','url("'+m.cat+'")')
  const item=([id,i,t])=>btn('nav','<span>'+t+'</span>'+(id==='tasks'&&nt?'<b class="badge">'+nt+'</b>':''),i,'sideitem '+(id===section?'active':''),id)
- sidebar.innerHTML=`<div class="brand"><img src="/icon.png" alt="">掌控时间的神</div>${btn('create','新建记录 <kbd>N</kbd>','plus','primary create')}${miniCalendar()}${nav.slice(0,5).map(item).join('')}<div class="navlabel">我的生活</div>${nav.slice(5,-1).map(item).join('')}<div class="grow"></div><button class="sancard" data-act="nav" data-id="san"><span class="face">${ic('smile')}</span><span><small>今日 SAN</small><strong>${data.value}</strong> <span class="sub">/ ${data.ceiling}</span><span class="meter"><i style="width:${100*data.value/data.ceiling}%"></i></span></span></button>${item(nav.at(-1))}`
+ sidebar.innerHTML=`<div class="brand"><img src="${m.cat}" alt="${m.name}的猫神">掌控时间的神</div>${btn('create','新建记录 <kbd>N</kbd>','plus','primary create')}${miniCalendar()}${nav.slice(0,5).map(item).join('')}<div class="navlabel">我的生活</div>${nav.slice(5,-1).map(item).join('')}<div class="grow"></div><button class="sancard" data-act="nav" data-id="san" data-tier="${m.i}" style="${moodStyle(m)}" title="今日 SAN ${data.value} · ${m.name}">${moodFace(m)}<span><small>今日 SAN · ${m.name}</small><strong>${data.value}</strong><span class="sanScale"><i style="left:${Math.max(0,Math.min(100,(data.value+40)/1.8))}%"></i></span></span></button>${item(nav.at(-1))}`
  $('#bottom').innerHTML=[...nav.slice(0,3),nav[3],['menu','menu','更多']].map(([id,i,t])=>btn(id==='menu'?'menu':'nav',t,i,id===section?'active':'',id)).join('')
 }
 const navArrows=()=>`<div class="navarrows">${icon('step','chevron-left','上一段','-1')+btn('today','今天','','outline')+icon('step','chevron-right','下一段','1')}</div>`
@@ -128,18 +130,18 @@ function render(keep=false,top=null){
  if(!s)return
  const scroll=$('.scroll')?.scrollTop||0,calY=getTop()
  const opened=new Map()
- const remember=keep&&['logs','focus','review','tasks'].includes(section)
+ const remember=keep&&['logs','focus','review','tasks','san'].includes(section)
  const detailID=el=>el.dataset.group||[el.className,el.querySelector('summary b')?.textContent||el.querySelector('summary')?.textContent].join('|')
  if(remember)for(const el of $$('details',body))opened.set(detailID(el),el.open)
  titleObserver.disconnect();fitObserver?.disconnect();fitObserver=null;cancelAnimationFrame(fitTick)
  if(cal){cal.destroy();cal=null}
  side()
- const f=fitness(s.rows,s.config,today())
+ const f=fitnessReminder(s.rows,s.config)
  if(f.overdue&&f.rules.notify&&coachDay!==today()){
   coachDay=today()
   const bubble=document.createElement('button')
   bubble.dataset.act='nav';bubble.dataset.id='fitness';bubble.className='coachPop'
-  bubble.innerHTML='<img src="/icon.png" width="52" alt="猫神"><span>'+esc(f.message)+'</span>'
+  bubble.innerHTML='<img src="'+sanMood(san(s.rows,s.config,today()).value).cat+'" width="52" alt="猫神"><span>'+esc(f.message)+'</span>'
   document.body.append(bubble);bubble.onclick=()=>bubble.remove();setTimeout(()=>bubble.remove(),16000)
  }
  const cr=section==='calendar'
@@ -154,6 +156,8 @@ function render(keep=false,top=null){
   if(remember)for(const el of $$('details',body))if(opened.has(detailID(el)))el.open=opened.get(detailID(el))
   const allDays=$('[data-act=openDays]',body)
   if(allDays&&!$('details:not([open])',allDays.closest('section')))allDays.textContent='全部收起'
+  const mark=$('.sanPoint[aria-pressed=true]',body)
+  if(mark)inspectSanPoint(mark)
   if(keep)$('.scroll').scrollTop=scroll
  }
 }
@@ -318,15 +322,46 @@ function calendar(y,passes=0){
    const start=x.start.toISOString().slice(0,16),end=x.end.toISOString().slice(0,16)
    editor({kind:'event',start,end,allDay:x.allDay&&!month})
   },
-  eventChange:async x=>{
-   const ev=x.event,r=byId(ev.id)
-   try{await save([{...r,start:ev.start.toISOString().slice(0,16),end:ev.end.toISOString().slice(0,16),allDay:ev.allDay}],{},'时间已调整')}
-   catch(e){x.revert();error(e)}
-  }
+  eventChange:changeCalendarTime
  })
  cal.render()
  if(!month)fitTimeGrid(y??Math.min(7.75,24-visibleHours),passes)
  $('#cal').onclick=e=>{const q=e.target.closest('.dayhead')?.closest('[data-date]')?.dataset.date;if(q&&!suppressClick){view='day';d=mini=q;render()}}
+}
+async function changeCalendarTime(info){
+ const ev=info.event,r=byId(ev.id),rev=s.rev
+ if(!r||r.kind!=='event'||!ev.start||!ev.end){info.revert();return}
+ // A stationary long press can shift the snapped time by one slot during touch selection.
+ if(selectOrigin?.touchEvent&&!selectOrigin.moved){info.revert();return}
+ const next={...r,start:ev.start.toISOString().slice(0,16),end:ev.end.toISOString().slice(0,16),allDay:!!ev.allDay}
+ if(next.start===r.start&&next.end===r.end&&!!r.allDay===next.allDay){info.revert();return}
+ const apply=()=>save([next],{},'时间已调整',rev)
+ if(!phone&&!mobile()&&!matchMedia('(pointer: coarse)').matches){
+  try{await apply()}catch(e){info.revert();error(e)}
+  return
+ }
+ // Revert the visual drag immediately. Dismiss, Escape and a failed save all keep the old time.
+ info.revert()
+ const span=item=>{
+  const {start,end,allDay}=item,a=start.slice(0,10),b=end.slice(0,10)
+  if(allDay){const last=shift(b,-1);return a+(last===a?'':' 至 '+last)+'　全天'}
+  return a+'　'+start.slice(11)+' – '+(b===a?'':b+'　')+end.slice(11)
+ }
+ modal('确认调整时间？',`<div class="moveTimes"><h3>${esc(r.title)}</h3>
+ <div><small>原时间</small><b>${span(r)}</b></div>
+ <div><small>调整后</small><b>${span(next)}</b></div></div>`,
+ btn('close','取消','','outline')+btn('confirmTime','确认调整','','primary'),'moveDialog')
+ const ok=$('[data-act=confirmTime]',sheet)
+ ok.onclick=async e=>{
+  e.preventDefault();e.stopPropagation()
+  if(working||ok.disabled)return
+  working=true;ok.disabled=true
+  try{await apply()}
+  catch(err){
+   if(err.status===409)await after('另一端已修改记录，已刷新。请核对后重新拖动。',false).catch(error)
+   else {ok.disabled=false;error(err)}
+  }finally{working=false}
+ }
 }
 function dateBar(v='day'){
  const [a,b]=range(d,v)
@@ -678,6 +713,52 @@ function narrative(o,a,b){
  const n=Object.keys(o.daily).length
  return `${a} 至 ${shift(b,-1)}，共记录 ${n} 天、${dur(o.total)}。${top?'用时最多的是'+cat(top[0]).name+'，共'+dur(top[1])+'，占已记录时间的'+(top[1]/o.total*100).toFixed(1)+'%。':''}完成 ${o.done} 条待办，留下 ${o.moments} 个快乐或成果记录。`
 }
+function sanReview(o,a,b){
+ const {points,count,avg,low,high}=sanOverview(s.rows,s.config,a,b,stamp(),o.slices)
+ const annual=period==='year',daily=period==='day',scale=annual?'月':'日'
+ const title=({day:'当日',week:'每周',month:'每月',year:'年度'})[period]+' SAN'
+ const mood=avg==null?null:sanMood(avg)
+ const action=daily&&mood?btn('sanDetails','查看加减分','chevron-right','link',a):''
+ if(!mood)return frame(title,'<small>这段时间还没有 SAN 记录，空白日不计入平均分。</small>')
+ const headline=`<div class="sanOverview" style="${moodStyle(mood)}" data-tier="${mood.i}">
+ <img src="${mood.cat}" alt="${mood.name}的猫神">
+ <div class="periodRating"><small>${daily?'当日分数':'日均 SAN'}</small><div><strong>${avg}</strong>${moodFace(mood)}<b>${mood.name}</b></div></div>
+ ${daily?'':`<div class="sanFacts"><div><small>最高</small><b>${high}</b></div><div><small>最低</small><b>${low}</b></div><div><small>计入</small><b>${count} 天</b></div></div>`}</div>`
+ if(daily)return frame(title,headline,action,'sanReview')
+ const values=points.filter(p=>p.value!=null).map(p=>p.value)
+ const min=Math.min(...values),max=Math.max(...values)
+ const step=Math.max(5,10**Math.floor(Math.log10(Math.max(1,max-min)/2)))
+ let floor=Math.floor(min/step)*step,top=Math.ceil(max/step)*step
+ if(top-floor<step*2){floor-=step;top+=step}
+ const pos=value=>100*(top-value)/(top-floor)
+ const x=i=>(i+.5)*100/points.length
+ const path=points.map(({value},i)=>value==null?'':(points[i-1]?.value==null?'M':'L')+x(i)+' '+pos(value)).join(' ')
+ const ticks=[top,(top+floor)/2,floor].map(t=>`<div class="sanTick" style="top:${pos(t)}%"><span>${num(t)}</span></div>`).join('')
+ const last=points.findLastIndex(p=>p.value!=null)
+ const markers=points.map(({day,value,count:used},i)=>{
+  const time=annual?(+day.slice(5,7))+'月':period==='week'?short(day):String(+day.slice(-2))
+  const label=annual?day.slice(0,7):day+' 周'+week[weekday(day)]
+  const m=value==null?null:sanMood(value)
+  const detail=label+(m?'　'+value+' 分 · '+m.name+(annual?' · '+used+' 天':''):'　暂无分数')
+  const major=i===0||i===points.length-1||(i+1)%5===0&&i+2<points.length
+  return `<button type="button" class="sanPoint ${major?'major':''}" data-act="sanPoint" data-id="${day}" data-caption="${detail}" aria-label="${detail}" title="${detail}" aria-pressed="${i===last}" ${m?'':'disabled'}>
+  ${m?`<span class="pointMark" style="top:${pos(value)}%;${moodStyle(m)}">${moodFace(m)}<b>${value}</b></span>`:''}
+  <small>${time}</small></button>`
+ }).join('')
+ return frame(title,headline+`<div class="sanGraph graph-${period}" role="group" aria-label="每${scale} SAN 折线图">
+ <div class="sanPlane" style="--n:${points.length}">${ticks}
+ <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" stroke="var(--violet)" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+ ${markers}</div>
+ <div class="sanReadout" aria-live="polite"></div>
+ <small>${annual?'折线按月显示日均分，全年日均分按天计算。':'折线显示每日分数。'}空白日不计入均值。点选数据可查看详情。</small>
+ </div>`,action,'sanReview')
+}
+function inspectSanPoint(el){
+ const graph=el.closest('.sanGraph')
+ for(const point of $$('.sanPoint',graph))point.setAttribute('aria-pressed',String(point===el))
+ const action=period==='year'?btn('reviewDate','查看当月','chevron-right','link tiny',el.dataset.id):btn('sanDetails','查看当天','chevron-right','link tiny',el.dataset.id)
+ $('.sanReadout',graph).innerHTML=`${$('.moodFace',el).outerHTML}<b class="grow">${esc(el.dataset.caption)}</b>${action}`
+}
 function reviewView(){
  const [a,b]=range(d,period),o=projectSummary(s.rows,s.config.plans,a,b)
  const prior=summary(s.rows,...range(shift(a,-1),period))
@@ -687,9 +768,10 @@ function reviewView(){
  return `<div class="flex wrap insightNav">${segment('period',{day:'天',week:'周',month:'月',year:'年'},period)}
  <div class="grow"></div>${relative?'<b>'+(relative==='本天'?'今天':relative==='上天'?'昨天':relative)+'</b>':''}${dateBar(period)}</div>
  ${frame('概览',metrics([['日程',eventCount(o.slices)],['总时长',dur(o.total)],['记录天数',Object.keys(o.daily).length],['完成待办',o.done],['快乐与成果',o.moments]])+'<p class="note">'+esc(narrative(o,a,b))+'</p><p class="notetext">'+esc(memo?.note)+'</p>',btn('reviewNote',memo?'编辑总结':'写下总结','square-pen','link'),'reviewHero')}
+ ${sanReview(o,a,b)}
  ${o.total||prior.total?plots(o,categories(),a,b,period,prior):frame('时间分布',empty('chart-pie','暂无已发生的时间段。',createBtn('event','记录时间')))}
  ${o.total?frame('子分类占比 · 大项目与小项目',projectBars(o),period==='week'?'':btn('copyReview','复制文字总结','copy','link')):''}
- ${reportExtra(o,a,b)}
+ ${reviewDetails(a,b)}
  <small>以北京时间按分钟去重。重叠时优先保留专注实测时段，其余取较晚开始的事件。未来、全天和提醒不计时。</small>`
 }
 function inspectSlot(id){
@@ -698,13 +780,34 @@ function inspectSlot(id){
  const parts=slices.map(x=>({ ...x,start:Math.max(x.start,start),to:Math.min(x.to,end),m:Math.min(x.to,end)-Math.max(x.start,start)}))
  modal(date+'　'+hm(start)+'–'+hm(end),parts.map(({r,start,to,m})=>btn('edit',dot(cat(r.cat).color)+'<span class="grow">'+esc(r.title)+'<small>'+hm(start)+' – '+hm(to)+'　'+esc([r.project,r.line].filter(Boolean).join(' / '))+'</small></span>'+dur(m),'','row',r.id)).join('')||'这一小时暂无记录',btn('close','关闭'))
 }
+const moodStyle=m=>'--mood:'+m.color+';--mood-ink:'+m.ink
+const moodFace=m=>`<span class="moodFace" style="${moodStyle(m)}" data-tier="${m.i}">${m.face}</span>`
+function moodGuide(){
+ return `<details class="moodGuide"><summary>猫神和表情 · 每 20 分一档</summary><div class="moodGrid">${Array.from({length:10},(_,i)=>{
+  const n=i*20-40,m=sanMood(n)
+  return `<div style="${moodStyle(m)}"><img src="${m.cat}" alt="${m.name}的猫神">${moodFace(m)}<b>${m.name}</b><small>${(n<0?'−'+Math.abs(n):n)+' 分起'}</small></div>`
+ }).join('')}</div><small>分数不封顶，也可以为负。低于 −40 分和高于 140 分时，猫神和表情保持在对应的最外一档。</small></details>`
+}
+function sanTrend(points){
+ const values=points.map(p=>p.value).filter(v=>v!=null)
+ const lo=Math.min(0,...values),hi=Math.max(100,...values)
+ const y=v=>92-84*(v-lo)/(hi-lo),x=i=>50+100*i
+ const grid=[0,100].map(n=>`<line x1="0" x2="700" y1="${y(n)}" y2="${y(n)}" stroke="currentColor" opacity=".2" stroke-dasharray="${n?'5 5':'0'}"/>`).join('')
+ const path=points.map(({value:v},i)=>v==null?'':(points[i-1]?.value!=null?'L':'M')+x(i)+' '+y(v)).join(' ')
+ return `<div class="sanTrend"><svg viewBox="0 0 700 100" preserveAspectRatio="none" aria-hidden="true">${grid}<path d="${path}" fill="none" stroke="var(--violet)" stroke-linejoin="round" stroke-width="2.4" vector-effect="non-scaling-stroke"/></svg>${points.map(({day,value,causes})=>{
+  const m=sanMood(value??0)
+  const hint=causes.map(x=>x.reason+' '+(x.delta>0?'+':'')+x.delta).join(' · ')
+  return `<button data-act="pick" data-id="${day}" class="${day===d?'selected':''}" title="${day}　${hint||'暂无加减分'}"><b>${value??'–'}</b><span>${value!=null?`<i style="top:${y(value)}%;${moodStyle(m)}"></i>`:''}</span><small>${short(day)}</small></button>`
+ }).join('')}</div>`
+}
 function sanView(){
- const a=san(s.rows,s.config,d),w=days(shift(d,-6),shift(d,1))
+ const a=san(s.rows,s.config,d),m=sanMood(a.value),series=sanSeries(s.rows,s.config,shift(d,-6))
  const list=rows('joy').filter(r=>r.day===d)
  return `<div class="flex wrap">${dateBar()}<div class="grow"></div>${btn('rules','计分规则','sliders-horizontal','outline')}${createBtn('joy','记一件开心事','primary')}</div>
+ <div class="twocol">${frame('当天 SAN',`<div class="sanhero" data-tier="${m.i}" style="${moodStyle(m)}"><img src="${m.cat}" alt="${m.name}的猫神"><div><strong>${a.value}</strong><div>${moodFace(m)}${m.name}</div></div></div>${metrics([['起始',a.start],['获得','+'+num(a.plus)],['消耗','−'+num(a.minus)]])}`)}
+ ${frame('最近七天',sanTrend(series)+'<small>点击日期看明细。未到的日期和没有记录的日子留空。</small>')}</div>
+ ${moodGuide()}
  ${joyReport(...range(d,'month'),true)}
-  <div class="twocol">${frame('当天 SAN',`<div class="sanhero"><strong>${a.value}</strong><span> / ${a.ceiling}</span></div>${metrics([['起始',a.start],['获得','+'+num(a.plus)],['消耗','−'+num(a.minus)]])}<small>每日重置，只统计已经发生的时间。数值按当前规则重新计算。</small>`)}
- ${frame('最近七天',`<div class="trend">${w.map(q=>{const v=san(s.rows,s.config,q);return `<button data-act="pick" data-id="${q}"><small>${v.items.length?v.value:'–'}</small><span style="height:${v.items.length?v.value*100/v.ceiling:0}%"></span><small>${short(q)}</small></button>`}).join('')}</div>`)}</div>
  ${frame('快乐小记',list.map(lineRow).join('')||empty('heart','留住今天让你开心的一刻。'),'<div class="flex wrap">'+Object.entries(joys).map(([k,t])=>btn('joyTag',t,({food:'utensils',view:'mountain',win:'trophy',joy:'sparkles'})[k],'tiny soft',k)).join('')+'</div>')}
  ${frame('分值明细',a.items.map(x=>`<button data-act="edit" data-id="${x.id}" class="row"><span class="grow">${esc(x.title)}<small>${esc(x.detail)}</small></span><strong class="${x.delta>0?'good':'danger'}">${x.delta>0?'+':''}${num(x.delta)}</strong></button>`).join('')||'<small>暂无加减分</small>')}`
 }
@@ -781,7 +884,7 @@ function detailTree(slices,key,total,level=0){
  return groupSlices(slices,key).map(({name,total:m,rows:pieces})=>`<details class="projectTree"><summary><b>${esc(name)}</b><span>${dur(m)}　${(100*m/total).toFixed(1)}%</span><span class="meter"><i style="width:${m*100/total}%"></i></span></summary>
  ${level===2?pieces.map(({r,day,m,start,to})=>`<button class="row" data-act="edit" data-id="${r.id}"><span class="grow">${esc(r.title)}<small>${day} · ${hm(start)} – ${hm(to)}</small></span>${dur(m)}${ic('chevron-right')}</button>`).join(''):detailTree(pieces,level===0?r=>r.project||'未分项目':r=>r.line||'未分小项目',m,level+1)}</details>`).join('')
 }
-function reportExtra(o,a,b){
+function reviewDetails(a,b){
  const within=x=>x&&x>=a&&x<b
  const completed=rows('task').filter(x=>within(x.done))
  const carry=rows('task').filter(x=>!x.done&&within(x.day))
@@ -795,17 +898,9 @@ function reportExtra(o,a,b){
   if(h.id==='fitness')activeDays.forEach(q=>marked.add(q))
   return `<div class="statline"><div class="flex">${dot(h.color)}<b class="grow">${esc(h.name)}</b><small>${h.cycle==='month'?'每月':'每周'}目标 ${h.target} 次</small><strong>${marked.size} 天</strong></div><span class="meter"><i style="background:${h.color};width:${100*marked.size/len(a,b)}%"></i></span></div>`
  }).join('')
- const daily=new Map()
- for(const r of s.rows){
-  for(const day of new Set([r.day,r.done,r.end?.slice(0,10)].filter(within))){if(!daily.has(day))daily.set(day,[]);daily.get(day).push(r)}
- }
- for(const x of o.slices){if(!daily.has(x.day))daily.set(x.day,[]);if(!daily.get(x.day).some(r=>r.id===x.r.id))daily.get(x.day).push(x.r)}
- const now=stamp(),motion=s.rows.filter(r=>r.kind==='rest'||isWorkout(r,now)||r.habit==='fitness')
- const vals=[...daily].filter(([q])=>q<=today()).map(([q,list])=>san(list,s.config,q,stamp(),fitness(motion,s.config,q)).value)
- const avg=vals.length?num(vals.reduce((x,y)=>x+y,0)/vals.length):'—'
  return `<div class="twocol">${frame('待办回顾',`<details><summary>已完成　${completed.length} 项</summary>${completed.map(lineRow).join('')}</details><details><summary>本期安排、仍未完成　${carry.length} 项</summary>${carry.map(lineRow).join('')}</details>`)}
  ${frame('运动与习惯',`<p>${fit.length} 次训练 · ${dur(fitMinutes)}${energy.length?' · 约 '+weight+' 千卡'+(energy.length===fit.length?'':'（部分）'):''}</p>${habits}`)}</div>
- ${frame('快乐与能量',`<div class="flex wrap"><div class="grow"><h2>${avg} <small>SAN</small></h2><small>有记录日期的平均值 · ${vals.length} 天</small></div><div class="grow">${Object.entries(joys).map(([k,t])=>`<details><summary>${dot(joyColors[k])} ${t} · ${rows('joy').filter(x=>within(x.day)&&x.day+'T'+x.at<=stamp()&&x.tag===k).length} 次　+${num(rows('joy').filter(x=>within(x.day)&&x.day+'T'+x.at<=stamp()&&x.tag===k).reduce((n,r)=>n+r.mult*s.config.san[k],0))} SAN</summary>${rows('joy').filter(x=>within(x.day)&&x.day+'T'+x.at<=stamp()&&x.tag===k).map(lineRow).join('')}</details>`).join('')}</div></div>`)}`
+ ${frame('快乐与成果',`<div class="flex wrap"><div class="grow">${Object.entries(joys).map(([k,t])=>`<details><summary>${dot(joyColors[k])} ${t} · ${rows('joy').filter(x=>within(x.day)&&x.day+'T'+x.at<=stamp()&&x.tag===k).length} 次　+${num(rows('joy').filter(x=>within(x.day)&&x.day+'T'+x.at<=stamp()&&x.tag===k).reduce((n,r)=>n+r.mult*s.config.san[k],0))} SAN</summary>${rows('joy').filter(x=>within(x.day)&&x.day+'T'+x.at<=stamp()&&x.tag===k).map(lineRow).join('')}</details>`).join('')}</div></div>`)}`
 }
 function annivView(){
  const now=today()
@@ -817,14 +912,18 @@ function annivView(){
 }
 function options(){
  const c=s.config
- return `<div class="stack">${frame('外观与主题色',look())}
-  ${frame('日历与运动','<div class="flex wrap">'+btn('calendarBox','导入 Apple 日历','upload','outline')+btn('coachRules','猫神提醒与计分','dumbbell','outline')+'</div>')}
- ${frame('时间分类与 SAN 消耗',`<div class="stack" id="catRows">${c.categories.map(catInputs).join('')}</div><div class="flex wrap">${btn('addCat','添加分类','plus','link')}<small class="grow">每小时扣分设为 0 即不消耗。</small>${btn('saveCats','保存分类','','primary')}</div>`)}
- ${frame('SAN 计分规则',`<form id="sanRules" class="stack"><div class="duo">${Object.entries({start:'每天起始分',ceiling:'分数上限',food:'每次美食',view:'每次美景',joy:'每次小确幸',win:'每项工作成果',task:'每完成一条待办'}).map(([k,l])=>field(k,l,c.san[k],'number','step="0.1" min="0" max="10000" required')).join('')}</div><p class="sub">当天得分 = 起始分 − 各分类实际小时 × 对应消耗 ＋ 各项奖励 × 倍数。最低为 0，历史明细也会按新规则重算。完成待办和标记成果可分别加分。</p><div class="flex">${btn('resetSan','填入默认值','rotate-ccw','link')}<div class="grow"></div>${btn('saveSan','保存规则','','primary')}</div></form>`)}
+ return `<div class="stack">${frame('外观与主题色',look(san(s.rows,c,today()).value))}
+  ${frame('日历迁移','<div class="flex wrap">'+btn('calendarBox','导入 Apple 日历','upload','outline')+'</div>')}
+  ${frame('时间分类与 SAN 加减分',`<p class="sub">每小时按下方分值加分或扣分，按实际分钟折算。填 0 不计分。</p><div class="stack" id="catRows">${c.categories.map(catInputs).join('')}</div><div class="flex wrap">${btn('addCat','添加分类','plus','link')}<small class="grow">更改后会重新计算历史分数。</small>${btn('saveCats','保存分类','','primary')}</div>`)}
+  ${frame('运动与 SAN',`<p>${exerciseExample(c.exercise)}</p><small>每天 ${c.exercise.at} 结算。打卡后重新计算，休息日重置间隔。</small>`,btn('coachRules','设置运动计分','sliders-horizontal','outline'))}
+  ${frame('SAN 计分规则',`<form id="sanRules" class="stack"><div class="duo">${Object.entries({start:'每天起始分',food:'每次美食',view:'每次美景',joy:'每次小确幸',win:'每项工作成果',task:'每完成一条待办'}).map(([k,l])=>field(k,l,c.san[k],'number','step="0.1" min="'+(k==='start'?-10000:0)+'" max="10000" required')).join('')}</div><p class="sub">每天从起始分重新计算。时间、快乐、运动和待办都会影响分数，可以低于 0 或超过 100。修改规则也会更新历史分数。</p>${moodGuide()}<div class="flex">${btn('resetSan','填入默认值','rotate-ccw','link')}<div class="grow"></div>${btn('saveSan','保存规则','','primary')}</div></form>`)}
  ${phone?frame('手机连接','<p>只保留配对授权和界面偏好，记录仅在页面内存中查看。</p>',btn('logout','解除配对','','danger')):''}</div>`
 }
 function catInputs(c){
- return `<div class="catrow" data-cat="${c.id}">${field('color','',c.color,'color')}${field('name','',c.name,'text','maxlength="22" aria-label="名称"')}${field('cost','',c.cost,'number','step="0.1" min="0" aria-label="每小时扣分"')}<small>分 / 小时</small></div>`
+ const gain=c.cost<0
+ return `<div class="catrow" data-cat="${c.id}">${field('color','',c.color,'color','aria-label="分类颜色"')}${field('name','',c.name,'text','maxlength="22" required aria-label="分类名称"')}
+ <label class="sanSign"><select name="direction" aria-label="${esc(c.name||'新分类')}每小时加减分"><option value="gain" ${gain?'selected':''}>加分</option><option value="cost" ${gain?'':'selected'}>扣分</option></select></label>
+ ${field('cost','',Math.abs(c.cost),'number','step="0.1" min="0" max="1000" required inputmode="decimal" aria-label="每小时分值"')}<small>分 / 小时</small></div>`
 }
 function settingsView(){
  if(phone)return options()
@@ -1061,13 +1160,19 @@ async function dispatch(a,id='',el){
   return rest?save([],{remove:[rest.id]},'已取消休息日'):save([{kind:'rest',day:d}],{},'今天安心休息吧。')
  }
  if(a==='coachRules'){
-  formRev=s.rev;return modal('猫神 · 运动与 SAN',coachForm(s.config.exercise),btn('close','取消')+btn('coachSave','保存','','primary'))
+  formRev=s.rev;modal('猫神 · 运动与 SAN',coachForm(s.config.exercise),btn('close','取消')+btn('coachSave','保存','','primary'))
+  $('#coachForm').oninput=()=>{
+   const {cost,step,bonus,cutoff}=values('coachForm'),input=named('at',$('#coachForm'))
+   $('#customCutoff').hidden=input.disabled=cutoff==='end';input.required=!input.disabled
+   if($('#coachForm').checkValidity())$('#exerciseExample').textContent=exerciseExample({cost:+cost,step:+step,bonus:+bonus})
+  }
+  return
  }
  if(a==='coachSave'){
   if(!$('#coachForm').reportValidity())return
   const config=structuredClone(s.config),v=values('coachForm')
-  config.exercise={...v,kg:v.kg?+v.kg:null,notify:!!v.notify,days:+v.days,cost:+v.cost,bonus:+v.bonus}
-  return save([],{config},'已更新猫神提醒',formRev)
+  config.exercise={...config.exercise,at:v.cutoff==='end'?'24:00':v.at,kg:v.kg?+v.kg:null,notify:!!v.notify,days:+v.days,cost:+v.cost,step:+v.step,bonus:+v.bonus}
+  return save([],{config},'已更新运动计分和提醒',formRev)
  }
  if(a==='shift'){
   const r=running()
@@ -1116,6 +1221,8 @@ async function dispatch(a,id='',el){
  if(a==='mini'){mini=moveMonth(mini,+id);return side()}
  if(a==='today'){d=mini=today();return render(section==='calendar')}
  if(a==='view'){view=id;return render()}
+ if(a==='sanPoint')return inspectSanPoint(el)
+ if(a==='sanDetails'){d=mini=id;section='san';return render()}
  if(a==='reviewDate'){
   if(id.includes('|'))return inspectSlot(id)
   d=mini=id;period=period==='year'?'month':'day';return render()
@@ -1188,7 +1295,7 @@ async function dispatch(a,id='',el){
  if(a==='new'&&id==='timer'&&running())return ask('切换计时？','新的计时开始时，将在同一时刻结束上一段。',()=>editor({kind:id}))
  if(a==='new')return editor({kind:id})
  if(a==='joyTag')return editor({kind:'joy',tag:id})
- if(a==='edit')return id==='fitness'?pickSection('fitness'):editor(byId(id))
+ if(a==='edit')return id==='fitness'?dispatch('fitnessDay',d):editor(byId(id))
  if(a==='submit')return submit()
  if(a==='useLatest')return after('已保留最新记录',false)
  if(a==='applyEdits'){
@@ -1262,14 +1369,18 @@ async function dispatch(a,id='',el){
  if(a==='addCat')return $('#catRows').insertAdjacentHTML('beforeend',catInputs({id:'c'+Math.random().toString(36).slice(2),color:'#4275dd',cost:0,name:''}))
  if(a==='saveCats'){
   const config=structuredClone(s.config)
-  config.categories=$$('.catrow').map(o=>({id:o.dataset.cat,color:named('color',o).value,name:named('name',o).value,cost:named('cost',o).valueAsNumber}))
+  if($$('#catRows input').some(el=>!el.reportValidity()))return
+  config.categories=$$('.catrow').map(o=>({
+   id:o.dataset.cat,color:named('color',o).value,name:named('name',o).value,
+   cost:named('cost',o).valueAsNumber*(named('direction',o).value==='gain'?-1:1)||0
+  }))
   return save([],{config})
  }
- if(a==='resetSan'){for(const [k,v] of Object.entries(defaults.san))named(k).value=v;return}
+ if(a==='resetSan'){for(const el of $$('#sanRules input'))el.value=defaults.san[el.name];return}
  if(a==='saveSan'){
   if(!$('#sanRules').reportValidity())return
   const config=structuredClone(s.config)
-  for(const k in config.san)config.san[k]=named(k).valueAsNumber
+  for(const el of $$('#sanRules input'))config.san[el.name]=el.valueAsNumber
   return save([],{config})
  }
  if(a==='logout'){await api('logout');storage.removeItem('access');key='';return gate()}
@@ -1499,7 +1610,9 @@ body.addEventListener('wheel',e=>{
 },{passive:false})
 let selectOrigin=null
 function dragDate(p,source){
- selectOrigin={x:p.clientX,y:p.clientY}
+ // Ignore the compatibility mouse event a long press sends to the drag mirror.
+ if(source==='mouse'&&selectOrigin?.touchEvent&&(p.sourceCapabilities?.firesTouchEvents||p.target.closest('.fc-event-mirror')))return
+ selectOrigin={x:p.clientX,y:p.clientY,touchEvent:source==='touch'&&!!p.target.closest('.fc-event'),moved:false}
  if(!cal||!p.target.closest('#cal')||p.target.closest('.fc-event,button,a.fc-more-link')||sheet.open)return
  if(view==='month'&&source==='mouse')return
  const grid=$('#cal')
@@ -1535,7 +1648,12 @@ body.addEventListener('mousedown',e=>{if(!e.button)dragDate(e,'mouse')},true)
 window.addEventListener('mousemove',e=>{if(dragging?.source==='mouse')dateMove(e,e)},true)
 window.addEventListener('mouseup',()=>{if(dragging?.source==='mouse')dateEnd()},true)
 body.addEventListener('touchstart',e=>{if(e.touches.length===1)dragDate(e.touches[0],'touch');else dateEnd(true)},{passive:true,capture:true})
-body.addEventListener('touchmove',e=>{if(e.touches.length===1&&dragging?.source==='touch')dateMove(e.touches[0],e)},{passive:false,capture:true})
+body.addEventListener('touchmove',e=>{
+ if(e.touches.length!==1)return
+ const p=e.touches[0]
+ if(selectOrigin?.touchEvent&&Math.hypot(p.clientX-selectOrigin.x,p.clientY-selectOrigin.y)>=4)selectOrigin.moved=true
+ if(dragging?.source==='touch')dateMove(p,e)
+},{passive:false,capture:true})
 body.addEventListener('touchend',()=>{if(dragging?.source==='touch')dateEnd()},{passive:true,capture:true})
 body.addEventListener('touchcancel',()=>dateEnd(true),{passive:true})
 window.addEventListener('blur',()=>dateEnd(true))

@@ -11,7 +11,7 @@ entries=['LICENSE','README.md','使用说明.md','组件说明.md','日历迁移
  'licenses/TimeGod-original.txt','licenses/ical.txt','licenses/lucide-static.txt','licenses/fullcalendar.txt',
  'licenses/lunar-javascript.txt','licenses/node.txt','licenses/qrcode-generator.txt',
  'Build/Clock.cs','Build/build.ps1','Build/clock.ico','Build/release.mjs','Build/package.py','Build/assets.cjs','Build/vendor.py','Build/calendar-library.py',
- 'tests/core.mjs','tests/features.mjs','tests/network.mjs','docs/calendar.png','docs/fitness.png','docs/habits.png','docs/review.png','docs/san.png','docs/conversation.png','docs/mobile.png',
+ 'tests/core.mjs','tests/features.mjs','tests/network.mjs','docs/calendar.png','docs/fitness.png','docs/habits.png','docs/review.png','docs/san.png','docs/san-moods.png','docs/san-rules.png','docs/san-trend.png','docs/conversation.png','docs/mobile.png',
  'docs/mobile.md','docs/pair.png','docs/focus.png','docs/investment.png','docs/logs.png','docs/hours.png','docs/tasks.png']
 
 def package_bytes(name, file):
@@ -30,7 +30,7 @@ def package_bytes(name, file):
 if __name__=='__main__':
     folder=root/'tmp'
     folder.mkdir(exist_ok=True)
-    out=folder/'TimeGod-1.2.2-win-x64.zip'
+    out=folder/'TimeGod-1.2.4-win-x64.zip'
     with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
         for name in entries:
             f=root/name

@@ -11,7 +11,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Reflection;
 [assembly: AssemblyTitle("掌控时间的神")]
 [assembly: AssemblyProduct("掌控时间的神")]
-[assembly: AssemblyVersion("1.2.2.0")]
+[assembly: AssemblyVersion("1.2.4.0")]
 namespace TimeGod {
  class Clock: ApplicationContext {
   static string root=AppDomain.CurrentDomain.BaseDirectory;

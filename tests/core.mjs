@@ -7,7 +7,7 @@ import {gzipSync} from 'node:zlib'
 import {spawnSync} from 'node:child_process'
 import {summary,san,birthday,alerts,stamp,shift,range,defaults,reminderCalendar} from '../public/core.mjs'
 import {parse} from '../public/forms.mjs'
-import {files,check} from '../update.mjs'
+import {version,files,check} from '../update.mjs'
 const root=path.join(import.meta.dirname,'..')
 fs.mkdirSync(path.join(root,'tmp'),{recursive:true})
 process.env.TG_DATA=fs.mkdtempSync(path.join(root,'tmp','test-'))
@@ -60,9 +60,10 @@ const data=rows=>({rows,config:defaults})
 assert.equal(merge(data([]),data([{id:'x'}]),data([{id:'y'}])).rows.length,2)
 assert.throws(()=>merge(data([]),data([{id:'x',n:1}]),data([{id:'x',n:2}])))
 const {publicKey,privateKey}=generateKeyPairSync('ed25519')
-const body=gzipSync(JSON.stringify({version:'1.2.3',app:'TimeGod',files:Object.fromEntries(files.map(x=>[x,'aA==']))}))
+const newer=version.split('.').map((v,i)=>i===2?Number(v)+1:v).join('.')
+const body=gzipSync(JSON.stringify({version:newer,app:'TimeGod',files:Object.fromEntries(files.map(x=>[x,'aA==']))}))
 const packet=Buffer.concat([sign(null,body,privateKey),body])
-assert.equal(check(packet,publicKey).version,'1.2.3')
+assert.equal(check(packet,publicKey).version,newer)
 packet[100]^=1
 assert.throws(()=>check(packet,publicKey))
 const parsed=parse('今天 09:00–10:30 整理会议纪要\n待办：校对图表\n明天 14:30 提醒我参加例会\n美景：窗外的晚霞')

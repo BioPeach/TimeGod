@@ -1,4 +1,4 @@
-import {fitness} from './fitness.mjs'
+import {fitness,isFit} from './fitness.mjs'
 // All persisted dates are Beijing civil dates, at minute precision.
 export const pad = n=>String(n).padStart(2,'0')
 export const stamp = (time=Date.now())=>new Date(time+28800000).toISOString().slice(0,16)
@@ -53,7 +53,7 @@ export const defaults = {
   {id:'study',name:'学习',color:'#B141ED',cost:3},
   {id:'create',name:'创作',color:'#F78B52',cost:0},
   {id:'work',name:'工作',color:'#9BD361',cost:3},
-  {id:'fun',name:'娱乐',color:'#16C6F5',cost:0},
+  {id:'fun',name:'娱乐',color:'#16C6F5',cost:-10},
   {id:'sleep',name:'睡眠',color:'#4386F6',cost:0},
   {id:'travel',name:'通勤',color:'#858585',cost:0},
   {id:'sport',name:'运动',color:'#5831E2',cost:0},
@@ -118,23 +118,76 @@ export function summary(rows,a,b,now=stamp()){
   done:rows.filter(r=>r.kind==='task'&&inRange(r.done)).length,
   moments:rows.filter(r=>r.kind==='joy'&&inRange(r.day)&&r.day+'T'+r.at<=now).length}
 }
+const confidential=row=>row.private||row.importRef||row.focusId||row.training
+const reasonFor=(row,group)=>confidential(row)?'私人记录':group
+export const sanTier=value=>Math.min(9,Math.max(0,Math.floor((value+40)/20)))
 export function san(rows,config,d,now=stamp(),exercise=null){
- const {start,ceiling,task}=config.san
+ const {start,task}=config.san
  const items=[]
  const work=timeline(rows,d,shift(d,1),now,true)
  for(const {start:at,to,r,m} of work){
-  const rate=config.categories.find(c=>c.id===r.cat)?.cost||0
-  if(rate)items.push({id:r.id,title:r.title,at:hm(at),detail:hm(at)+'–'+hm(to)+' · '+dur(m)+' × '+rate+' 分/时',delta:-rate*m/60})
+  // Stored positive costs remain deductions. A negative cost is a gain.
+  const rate=-(config.categories.find(c=>c.id===r.cat)?.cost||0)
+  const category=defaults.categories.find(c=>c.id===r.cat)?.name||'其他活动'
+  if(rate)items.push({id:r.id,title:r.title,at:hm(at),detail:hm(at)+'–'+hm(to)+' · '+dur(m)+' × '+(rate>0?'+':'')+rate+' 分/时',delta:rate*m/60,reason:reasonFor(r,category)})
  }
  for(const r of rows){
-  if(r.kind==='joy'&&r.day===d&&d+'T'+r.at<=now)items.push({id:r.id,title:r.title,at:r.at,detail:joys[r.tag]+' · '+r.mult+' 倍',delta:config.san[r.tag]*r.mult})
-  if(r.kind==='task'&&r.done===d&&task)items.push({id:r.id,title:r.title,at:'',detail:'完成待办',delta:task})
-  if(r.kind==='event'&&r.win&&!r.running&&r.end<=now&&r.end.slice(0,10)===d)items.push({id:r.id,title:r.title,at:r.end.slice(11),detail:'工作成果',delta:config.san.win})
+  if(r.kind==='joy'&&r.day===d&&d+'T'+r.at<=now)items.push({id:r.id,title:r.title,at:r.at,reason:reasonFor(r,'快乐记录'),detail:joys[r.tag]+' · '+r.mult+' 倍',delta:config.san[r.tag]*r.mult})
+  if(r.kind==='task'&&r.done===d&&task)items.push({id:r.id,title:r.title,at:'',reason:reasonFor(r,'完成待办'),detail:'完成待办',delta:task})
+  if(r.kind==='event'&&r.win&&!r.running&&r.end<=now&&r.end.slice(0,10)===d)items.push({id:r.id,title:r.title,at:r.end.slice(11),reason:reasonFor(r,'工作成果'),detail:'工作成果',delta:config.san.win})
  }
  const f=exercise||fitness(rows,config,d,now)
- if(f.delta)items.push({id:'fitness',title:f.first?'运动打卡':'运动间隔提醒',at:f.first?.end?.slice(11)||f.rules.at,detail:f.first?'当天运动奖励 · 每天一次':'已有 '+f.idle+' 天未打卡 · 补记或休息后恢复',delta:f.delta})
+ if(f.delta)items.push({id:'fitness',reason:f.first?reasonFor(f.first,'运动奖励'):'运动间隔',title:f.first?'运动打卡':'连续未健身',at:f.first?.end?.slice(11)||f.rules.at,detail:f.first?'当天运动奖励 · 每天一次':'连续 '+f.idle+' 天未健身 · 补记或休息后重算',delta:f.delta})
  const sum=arr=>arr.reduce((v,x)=>v+x.delta,0),raw=start+sum(items)
- return {value:Math.round(Math.max(0,Math.min(ceiling,raw))*10)/10,raw,start,ceiling,plus:sum(items.filter(x=>x.delta>0)),minus:-sum(items.filter(x=>x.delta<0)),items:items.sort((a,b)=>b.at.localeCompare(a.at))}
+ const recorded=!!(items.length||work.length||f.first||f.rest)
+ return {value:Math.round(raw*10)/10||0,recorded,raw,start,plus:sum(items.filter(x=>x.delta>0)),minus:-sum(items.filter(x=>x.delta<0)),items:items.sort((a,b)=>b.at.localeCompare(a.at))}
+}
+// Keep the seven-day tooltips free of original titles, notes and custom labels.
+export function sanSeries(rows,config,from,now=stamp()){
+ return days(from,shift(from,7)).map(day=>{
+  const empty={day,value:null,causes:[]}
+  if(day>now.slice(0,10))return empty
+  const score=san(rows,config,day,now)
+  if(!score.recorded)return empty
+  const groups=new Map()
+  for(const {reason,delta} of score.items){
+   const key=reason+(delta<0?'-':'+')
+   if(!groups.has(key))groups.set(key,{reason,delta:0})
+   groups.get(key).delta+=delta
+  }
+  const causes=[...groups.values()].map(({reason,delta})=>({reason,delta:Math.round(delta*10)/10})).filter(x=>x.delta)
+    .sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta))
+  return {day,value:score.value,causes}
+ })
+}
+// Each date contributes once. A year uses daily values for its mean and monthly values for the line.
+export function sanOverview(rows,config,a,b,now=stamp(),slices=timeline(rows,a,b,now,true)){
+ const index=new Map(),motion=[]
+ function include(day,r){
+  if(!day||day<a||day>=b)return
+  if(!index.has(day))index.set(day,new Map())
+  index.get(day).set(r.id||r,r)
+ }
+ for(const r of rows){
+  if(r.kind==='rest'||isFit(r,now))motion.push(r)
+  if(r.kind==='task')include(r.done,r)
+  if(r.kind==='joy')include(r.day,r)
+  if(r.kind==='event'&&r.win)include(r.end?.slice(0,10),r)
+ }
+ for(const {day,r} of slices)include(day,r)
+ const dates=days(a,b),daily=dates.map(day=>{
+  if(day>now.slice(0,10))return {day,value:null}
+  const group=[...(index.get(day)?.values()||[])]
+  const score=san(group,config,day,now,fitness(motion,config,day,now))
+  return {day,value:score.recorded?score.value:null}
+ })
+ const entries=daily.filter(x=>x.value!=null)
+ const mean=list=>list.length?Math.round(10*list.reduce((n,x)=>n+x.value,0)/list.length)/10||0:null
+ const points=dates.length<=31?daily:dates.filter(day=>day.endsWith('-01')).map(day=>{
+  const month=entries.filter(p=>p.day.slice(0,7)===day.slice(0,7))
+  return {day,value:mean(month),count:month.length}
+ })
+ return {points,avg:mean(entries),count:entries.length,high:entries.length?Math.max(...entries.map(p=>p.value)):null,low:entries.length?Math.min(...entries.map(p=>p.value)):null}
 }
 export function birthday(r,year,lunar=globalThis.Lunar){
  if(!r.lunar){
