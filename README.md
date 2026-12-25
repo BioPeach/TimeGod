@@ -1,5 +1,5 @@
 <div align="center">
-<img src="public/icon.png" width="96" alt="戴着小皇冠、抱着时钟的猫神">
+<img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/public/icon.png" width="96" alt="戴着小皇冠、抱着时钟的猫神">
 <h1>掌控时间的神 · TimeGod</h1>
 <p><strong>日历上画一段时间，专注有了归属，日志也有了第一行。</strong></p>
 <p>Windows 本地日历　·　专注计时　·　项目与待办　·　手机联动　·　可选 AI 助手</p>
@@ -10,7 +10,7 @@
 
 在 TimeGod 里，点项目就能看每天的进展，点一格颜色就能找回那一小时。散步只要在日历里记一次，运动记录和健身习惯都会跟着亮起来。
 
-![七天日历中的城市图鉴项目，左侧是导航与月历，红色标记指向此刻](docs/calendar.png)
+![七天日历中的城市图鉴项目，左侧是导航与月历，红色标记指向此刻](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/calendar.png)
 
 > 图中是虚构项目《城市图鉴》的一周。所有演示均来自独立的测试数据。第一次启动时，可以从自己的第一条记录开始。日历和统计使用北京时间。
 
@@ -37,7 +37,7 @@
 <details>
 <summary>展开看一次真实的本机解析预览</summary>
 
-![四条候选，可点标题修改，也能只保留待办](docs/conversation.png)
+![四条候选，可点标题修改，也能只保留待办](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/conversation.png)
 
 </details>
 
@@ -55,7 +55,7 @@
 
 给《城市图鉴》建一个项目，把「采风、观察」归入实地记录，把「插画、排版」归入创作。以后在对应日历分类下写「老桥采风」，打开专注页，就能看到匹配的项目。也可以在日历事件里直接指定大项目和小项目。
 
-![专注页的计时器、项目选择和一周投入计划](docs/focus.png)
+![专注页的计时器、项目选择和一周投入计划](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/focus.png)
 
 **选一种开始方式。** 写作时间不确定就用正计时。只想画一张草图，点 10、20、30、45 或 60 分钟立即开始，也能输入自定分钟数。中途接电话可以暂停，回来后继续。桌面窗口关掉，只要电脑仍在运行托盘服务，倒计时仍能结算。
 
@@ -66,7 +66,7 @@
 <details>
 <summary>展开看累计投入、三个月热力图、项目占比与实测时长</summary>
 
-![投入统计中的日历归类和实际计时分别显示](docs/investment.png)
+![投入统计中的日历归类和实际计时分别显示](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/investment.png)
 
 </details>
 
@@ -77,13 +77,13 @@
 <details>
 <summary>看看清单里的项目、优先级、拖动手柄和计时按钮</summary>
 
-![待办按项目和小项目排列，可拖动排序](docs/tasks.png)
+![待办按项目和小项目排列，可拖动排序](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/tasks.png)
 
 </details>
 
 **工作日志**　周五打开「每周」，展开《城市图鉴》，七天的工作都在项目下。点周三，切到当天的起止时间、标题、备注和手记。还可以按周查找，决定哪些分类计入工时。想带走某一天的记录，展开当天点「导出当天」，预览后保存 Word 或纯文本。默认不包含私密记录、导入日历和备注。
 
-![展开一个项目就能按日回看进度](docs/logs.png)
+![展开一个项目就能按日回看进度](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/logs.png)
 
 ## 这一周，时间去了哪里
 
@@ -91,12 +91,12 @@
 
 **试着找一找，哪几天的下午被会议占住了？** 时间块每格代表一小时，颜色取占时最长的分类。点进格子可以看细节。统计会把跨夜时段拆到两天，排除未来时间和全天事项。
 
-![每小时一格，点击颜色查看当时的记录](docs/hours.png)
+![每小时一格，点击颜色查看当时的记录](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/hours.png)
 
 <details>
 <summary>展开看时间总结里的文字概览和日历占比</summary>
 
-![按周统计的概览和分类环形图](docs/review.png)
+![按周统计的概览和分类环形图](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/review.png)
 
 </details>
 
@@ -113,17 +113,17 @@
 <details>
 <summary>展开看习惯月历、运动统计和快乐月历</summary>
 
-![六张不同目标的习惯月历](docs/habits.png)
+![六张不同目标的习惯月历](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/habits.png)
 
-![日历时段与手动训练合在同一张运动记录中](docs/fitness.png)
+![日历时段与手动训练合在同一张运动记录中](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/fitness.png)
 
-![快乐的来源与七天 SAN 曲线](docs/san.png)
+![快乐的来源与七天 SAN 曲线](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/san.png)
 
 </details>
 
 ## 电脑放在书桌上，日历带在身边
 
-<img src="docs/mobile.png" width="224" align="right" alt="手机七天日历和底部导航">
+<img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.2.2/docs/mobile.png" width="224" align="right" alt="手机七天日历和底部导航">
 
 **在家**　让手机和电脑接入同一个可信局域网。电脑打开「设置与连接 → 手机与同步」，选电脑地址，生成二维码。手机相机扫码，核对地址和证书指纹，输入电脑显示的 8 位一次性配对码。iPhone 可先把页面添加到主屏幕，再从图标配对。
 
