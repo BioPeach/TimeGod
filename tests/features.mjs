@@ -3,10 +3,10 @@ import {mkdtempSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {defaults,san,summary} from '../public/core.mjs'
-import {activities,kcal,fitness} from '../public/fitness.mjs'
+import {activities,kcal,fitness,workoutList,isWorkout} from '../public/fitness.mjs'
 import {extractChat,bindHabits,planBatch} from '../public/conversation.mjs'
 import {readCalendars} from '../public/ical-import.mjs'
-import {changeShift,classify,shiftLog} from '../public/projects.mjs'
+import {changeShift,classify,shiftLog,orderedTasks,moveTaskOrder} from '../public/projects.mjs'
 process.env.TG_DATA=mkdtempSync(path.join(tmpdir(),'timegod-test-'))
 const {commit,state,rules,clean}=await import('../store.mjs')
 const {assistant}=await import('../api.mjs')
@@ -69,5 +69,133 @@ assert.equal(said('昨晚十一点半睡到今天早上七点')[0].end,'2024-01-
 assert.equal(said('今天下午三点读书一个半小时')[0].end,'2024-01-04T16:30')
 assert.equal(said('下周三上午九点提醒我寄信')[0].day,'2024-01-10')
 assert.equal(said('今天没健身').length,0)
+const hiit={kind:'event',cat:'sport',day:d,title:'hiit',start:d+'T11:15',end:d+'T11:45'}
+const gym={kind:'habit',habit:'fitness',day:d}
+assert.equal(fitness([hiit],c,d,hiit.end).first,hiit)
+assert.equal(fitness([hiit],c,d,hiit.start).first,null)
+assert.equal(fitness([gym,hiit,session],c,d,at).done.size,1)
+assert.equal(san([hiit,session,gym],c,d,at).value,85)
+assert.equal(fitness([{kind:'rest',day:d},hiit],c,d,at).first,hiit)
+assert.equal(fitness([hiit],c,d,at).overdue,false)
+assert.equal(fitness([],c,d,at).overdue,true)
+for(const change of [{allDay:true},{running:true},{cat:'work'},{kind:'task'},{end:d+'T19:00'},{end:hiit.start}]){
+ const edited={...hiit,...change}
+ assert.equal(isWorkout(edited,at),false)
+ assert.equal(fitness([edited],c,d,at).first,null)
+ assert.equal(workoutList([edited],c,at).length,0)
+}
+assert.deepEqual(workoutList([hiit,session,{...hiit,focusId:'f1'}],c,at).map(r=>r.minutes),[15,30])
+assert.equal(workoutList([hiit],{exercise:{kg:60}},at)[0].energy,kcal(activities.hiit.met,60,30))
+assert.equal(hiit.training,undefined)
+assert.equal(hiit.minutes,undefined)
+assert.equal(fitness([{...hiit,start:'2024-01-03T23:59',end:d+'T00:30'}],c,d,at).streak,1)
+for(const text of ['上午十点到十点半hiit','上午十点到十点半健身']){
+ assert.deepEqual(said(text).map(r=>[r.kind,r.cat]),[['event','sport']])
+}
+console.log('PASS · 日历运动联动健身、手动打卡与计时去重、跨夜、撤回和未结束时段')
 assert.equal(said('今天写了一页草稿')[0].kind,'memo')
 console.log('PASS · 中文时间、相对日期、一句话多条、未定时间与否定句')
+
+const {set,get,focusStatus,focusAction,finishDue}=await import('../store.mjs')
+const {focusMatch,focusClock,focusSegments,currentBlock,invested,projectSummary,eventCount,logbook,logParagraphs,logText}=await import('../public/projects.mjs')
+const {hourCells}=await import('../public/charts.mjs')
+const {workDocument}=await import('../public/transfer.mjs')
+assert.deepEqual(c.categories.map(x=>x.name),['学习','创作','工作','娱乐','睡眠','通勤','运动','语言','社交'])
+const prevConfig={...state().config,categories:[...c.categories.filter(v=>['study','travel','work','sport','sleep','fun'].includes(v.id)),{id:'life',name:'生活',color:'#999999',cost:0}]}
+set('rules',prevConfig)
+assert.deepEqual(state().config.categories.slice(0,prevConfig.categories.length),prevConfig.categories)
+assert.ok(c.categories.every(x=>state().config.categories.some(y=>y.id===x.id)))
+assert.equal(get('rules').categories.at(-1).id,'life')
+assert.equal(clean({kind:'event',start:d+'T12:00',end:d+'T12:10',cat:'life',title:'午饭'},state().config).cat,'life')
+assert.equal(focusMatch({title:'晨跑',cat:'sport'}).line,'跑步')
+assert.equal(focusMatch({title:'研究',cat:'study',excludeFocus:true}),null)
+assert.equal(focusMatch({title:'自习',project:'手动',cat:'study'}).project,'手动')
+assert.equal(focusMatch({title:'地铁',cat:'travel'}),null)
+assert.equal(focusMatch({title:'课本',cat:'study',allDay:true}),null)
+const date='2025-03-10',next='2025-03-11'
+const event=(cat,title,a,b)=>({kind:'event',title,cat,start:date+'T'+a,end:date+'T'+b})
+const batch=[event('study','阅读','09:00','09:30'),event('english','语言语法','09:30','10:00'),event('study','阅读','10:00','10:05')]
+commit({rev:state().rev,items:batch})
+const ms=str=>Date.parse(date+'T'+str+':00+08:00')
+const t0=ms('09:15')
+const {r,rule}=currentBlock(state().rows,date+'T09:15',c.plans)
+assert.equal(rule.line,'阅读')
+const start={op:'start',project:rule.project,line:rule.line,title:r.title,link:r.id,follow:true,cat:r.cat,seq:0,minutes:30}
+assert.equal(focusClock(focusAction(start,t0).focus,t0),'00:30:00')
+assert.throws(()=>focusAction(start,t0))
+let paused=focusAction({op:'pause',seq:1},ms('09:20'))
+assert.equal(focusClock(paused.focus,ms('09:25')),'00:25:00')
+assert.equal(finishDue(ms('10:30')),false)
+assert.throws(()=>focusAction({op:'resume',seq:1},ms('09:25')))
+focusAction({op:'resume',seq:2},ms('09:25'))
+assert.equal(finishDue(ms('09:49')),false)
+assert.equal(finishDue(ms('18:01')),true)
+assert.equal(finishDue(ms('18:02')),false)
+assert.equal(focusStatus().focus,null)
+const records=state().rows.filter(x=>x.focusId)
+assert.deepEqual(records.map(x=>[x.project,x.line,x.focusMs/60000]),[['学习','阅读',5],['学习','阅读',5],['语言','语法',20]])
+assert.ok(records.every(x=>x.private&&x.focusLink))
+const o=projectSummary(state().rows,c.plans,date,next)
+assert.equal(o.total,65);assert.equal(eventCount(o.slices),3);assert.equal(invested(o.slices,c.plans).total,65)
+assert.equal(hourCells(o.slices).get(date+'|9').get('study'),30)
+assert.equal(hourCells(o.slices).get(date+'|9').get('english'),30)
+const active={...start,follow:false,parts:[],live:ms('23:59')+30000,target:90000}
+assert.deepEqual(focusSegments(active,ms('23:59')+180000).map(x=>x.focusMs),[30000,60000])
+const hand=focusAction({...start,seq:4,minutes:0},t0);assert.equal(focusClock(hand.focus,t0+92000),'00:01:32')
+focusAction({op:'cancel',seq:5},t0+94000)
+assert.equal(state().rows.filter(x=>x.focusId).length,3)
+const sample=[...state().rows,{kind:'memo',title:'手记',note:'不进入公开文字',day:date,private:true}]
+const log=logbook(sample,c,date,'2025-03-17',['study','english'])
+assert.equal(log.total,65)
+assert.equal(log.daily.length,7)
+assert.equal(log.weekly[0].total,35)
+assert.match(log.daily[0].entries[0].lead,/09:00–09:30、10:00–10:05/)
+const publicLog=logbook(sample,c,date,next,['study','english'],undefined,false)
+assert.ok(!logText(logParagraphs(publicLog)).includes('不进入公开文字'))
+assert.throws(()=>logParagraphs(log),/选择一天/)
+const shared=logbook([
+ {...event('study','阅读练习','09:00','09:20'),note:'隐藏备注'},
+ {...event('study','外部日历','10:00','10:20'),importRef:'example'},
+ {...event('study','个人事项','11:00','11:20'),private:true}
+],c,date,next,['study'],undefined,false,false)
+assert.equal(shared.total,20)
+const plain=logText(logParagraphs(shared))
+assert.ok(plain.includes('阅读练习')&&!/隐藏备注|外部日历|个人事项/.test(plain))
+assert.throws(()=>clean({kind:'unsupported',day:date},c),/类型无效/)
+const paragraphs=logParagraphs(logbook(sample,c,date,next,['study','english']))
+assert.ok(logText(paragraphs).includes('不进入公开文字'))
+const output=Buffer.from(await workDocument(paragraphs).arrayBuffer())
+const endAt=output.length-22
+assert.equal(output.readUInt32LE(endAt),0x06054b50)
+let offset=output.readUInt32LE(endAt+16)
+for(let i=0;i<output.readUInt16LE(endAt+10);i++){
+ assert.equal(output.readUInt32LE(offset),0x02014b50)
+ assert.equal(output.readUInt32LE(output.readUInt32LE(offset+42)),0x04034b50)
+ offset+=46+output.readUInt16LE(offset+28)
+}
+assert.equal(offset,endAt)
+console.log('PASS · 九分类兼容、自动跨项目、暂停、计时恢复、延后结算、去重、时块、日志与 DOCX 容器')
+
+{
+ const tasks=[{id:'a',priority:'normal',day:'2026-03-07'},{id:'b',priority:'high'},{id:'c',priority:'normal',day:'2026-03-06'},{id:'d',priority:'low'}]
+ const auto=orderedTasks(tasks)
+ assert.deepEqual(auto.map(x=>x.id),['b','c','a','d'])
+ const ids=moveTaskOrder(auto,['b','a','d'],'d',0)
+ assert.deepEqual(ids,['d','c','b','a'])
+ assert.deepEqual(orderedTasks([...tasks,{id:'e',priority:'urgent'}],ids).map(r=>r.id),[...ids,'e'])
+ assert.throws(()=>moveTaskOrder(auto,['a','a'],'a',1))
+ assert.throws(()=>moveTaskOrder(auto,['a','z'],'z',0))
+ assert.throws(()=>rules({...state().config,taskOrder:['a','a']}))
+ const created=commit({rev:state().rev,items:tasks.map(({id,...t})=>({...t,kind:'task',title:id,project:id==='a'?'项目一':'项目二'}))})
+ const prev=state(),order=created.ids.slice().reverse()
+ commit({rev:prev.rev,config:{...prev.config,taskOrder:order,taskFlat:true}})
+ assert.deepEqual(state().rows,prev.rows)
+ assert.deepEqual(state().config.taskOrder,order)
+ assert.equal(state().config.taskFlat,true)
+ assert.throws(()=>commit({rev:prev.rev,remove:[order[0]]}),{code:'REVISION_CONFLICT'})
+ commit({rev:state().rev,remove:[order[0]]})
+ assert.deepEqual(state().config.taskOrder,order.slice(1))
+ commit({rev:state().rev,undo:true})
+ assert.deepEqual(state().config.taskOrder,order)
+ console.log('PASS · 待办可见项排序、保留筛选位置、保存与撤销、冲突保护')
+}

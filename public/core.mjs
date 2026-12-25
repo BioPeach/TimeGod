@@ -50,13 +50,15 @@ export function range(d,view){
 }
 export const defaults = {
  categories:[
-  {id:'sleep',name:'睡眠',color:'#4187F4',cost:0},
-  {id:'study',name:'科研',color:'#B34AE5',cost:3},
-  {id:'fun',name:'娱乐',color:'#05B8D7',cost:0},
-  {id:'travel',name:'通勤',color:'#91939C',cost:0},
-  {id:'work',name:'工作',color:'#86BC45',cost:3},
-  {id:'sport',name:'运动',color:'#1AB68C',cost:0},
-  {id:'life',name:'生活',color:'#F28B56',cost:0}
+  {id:'study',name:'学习',color:'#B141ED',cost:3},
+  {id:'create',name:'创作',color:'#F78B52',cost:0},
+  {id:'work',name:'工作',color:'#9BD361',cost:3},
+  {id:'fun',name:'娱乐',color:'#16C6F5',cost:0},
+  {id:'sleep',name:'睡眠',color:'#4386F6',cost:0},
+  {id:'travel',name:'通勤',color:'#858585',cost:0},
+  {id:'sport',name:'运动',color:'#5831E2',cost:0},
+  {id:'english',name:'语言',color:'#DA4377',cost:0},
+  {id:'emotion',name:'社交',color:'#FBB54B',cost:0}
  ],
  san:{start:80,ceiling:100,food:5,view:6,joy:5,win:10,task:2},
  habits:[{id:'fitness',name:'健身',target:3,color:'#805DE8'},{id:'read',name:'阅读',target:5,color:'#299AD7'}]
@@ -88,7 +90,7 @@ export function timeline(rows,a,b,now=stamp(),elapsed=false){
  }
  for(const [day,list] of byDay){
   const points=[...new Set(list.flatMap(i=>[i.start,i.to]))].sort((a,b)=>a-b)
-  list.sort((a,b)=>b.r.start.localeCompare(a.r.start)||(b.r.updated||0)-(a.r.updated||0))
+  list.sort((a,b)=>Number(!!b.r.focusId)-Number(!!a.r.focusId)||b.r.start.localeCompare(a.r.start)||(b.r.updated||0)-(a.r.updated||0))
   for(let i=1;i<points.length;i++){
    const start=points[i-1],to=points[i],owner=list.find(x=>x.start<=start&&x.to>=to)
    if(!owner)continue

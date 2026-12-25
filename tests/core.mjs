@@ -25,17 +25,17 @@ assert(ics.text.includes('DTSTART:20270401T010000Z')&&ics.text.includes('TRIGGER
 assert.equal(parse('今天9-12汇报了').rows[0].start.slice(11),'09:00')
 assert.deepEqual(range('2026-12-31','week'),['2026-12-28','2027-01-04'])
 const ev={kind:'event',cat:'study',title:'写作练习',note:'test-only',project:'周记',start:'2024-01-01T23:00',end:'2024-01-02T01:00'}
-const req={rev:0,items:[ev,{...ev,title:'晚饭',cat:'life',private:true,start:'2024-01-02T00:15',end:'2024-01-02T00:45'}],requestId:'smoke'}
+const req={rev:0,items:[ev,{...ev,title:'晚饭',cat:'travel',private:true,start:'2024-01-02T00:15',end:'2024-01-02T00:45'}],requestId:'smoke'}
 const result=commit(req)
 assert.deepEqual(result,commit(req))
 assert.throws(()=>commit({...req,requestId:'rev-mismatch'}))
 const s=state()
 const stats=summary(s.rows,'2024-01-01','2024-01-03')
-assert.equal(stats.total,120);assert.equal(stats.cats.study,90);assert.equal(stats.daily['2024-01-02'].life,30)
+assert.equal(stats.total,120);assert.equal(stats.cats.study,90);assert.equal(stats.daily['2024-01-02'].travel,30)
 const add={kind:'joy',title:'面包',day:'2024-01-02',at:'09:00',tag:'food',mult:2}
 const task={kind:'task',title:'报告',day:'',done:'2024-01-02'}
 commit({rev:s.rev,items:[add,task]})
-const cfg=structuredClone(s.config);cfg.san.food=7;cfg.categories[1].cost=4
+const cfg=structuredClone(s.config);cfg.san.food=7;cfg.categories.find(v=>v.id==='study').cost=4
 assert.equal(san(state().rows,cfg,add.day).value,94)
 assert.equal(san(state().rows,s.config,add.day).value,90.5)
 const actual=state()
@@ -60,12 +60,12 @@ const data=rows=>({rows,config:defaults})
 assert.equal(merge(data([]),data([{id:'x'}]),data([{id:'y'}])).rows.length,2)
 assert.throws(()=>merge(data([]),data([{id:'x',n:1}]),data([{id:'x',n:2}])))
 const {publicKey,privateKey}=generateKeyPairSync('ed25519')
-const body=gzipSync(JSON.stringify({version:'1.1.2',app:'TimeGod',files:Object.fromEntries(files.map(x=>[x,'aA==']))}))
+const body=gzipSync(JSON.stringify({version:'1.2.3',app:'TimeGod',files:Object.fromEntries(files.map(x=>[x,'aA==']))}))
 const packet=Buffer.concat([sign(null,body,privateKey),body])
-assert.equal(check(packet,publicKey).version,'1.1.2')
+assert.equal(check(packet,publicKey).version,'1.2.3')
 packet[100]^=1
 assert.throws(()=>check(packet,publicKey))
-const parsed=parse('今天 09:00–10:30 整理周报\n待办：校对图表\n明天 14:30 提醒我参加组会\n美景：窗外的晚霞')
+const parsed=parse('今天 09:00–10:30 整理会议纪要\n待办：校对图表\n明天 14:30 提醒我参加例会\n美景：窗外的晚霞')
 assert.equal(parsed.rows.length,4)
 assert.equal(parsed.rows[2].at,'14:30')
 set('mcp',true)

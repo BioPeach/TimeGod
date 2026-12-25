@@ -1,5 +1,5 @@
 import {today,stamp,shift,short,monday,weekday,len,days,week,range,plus,diff,dur,moveMonth} from './core.mjs'
-import {fitness,sports,activities,kcal,activeDay,isFit} from './fitness.mjs'
+import {fitness,sports,activities,kcal,activeDay,isFit,isWorkout,workoutList} from './fitness.mjs'
 import {$,$$,esc,ic,btn,icon,dot,check,field,select,segment,duo,area} from './forms.mjs'
 
 const schemes={'紫藤':['#7254df','#ffffff'],'海盐':['#147c9c','#e97576'],'松林':['#17836d','#ec9458'],'莓果':['#b74a79','#349bac'],'琥珀':['#a86621','#6274d4'],'墨蓝':['#405995','#e38049']}
@@ -42,13 +42,13 @@ export function palette(id){
 export function habitGrid(s,d){
  const [a,b]=range(d,'month'),start=monday(a),month=days(a,b),now=today()
  const anchor=now>=a&&now<b?now:d
- const ticks=s.rows.filter(r=>r.kind==='habit')
+ const at=stamp(),ticks=s.rows.filter(r=>r.kind==='habit')
  const cards=s.config.habits.filter(h=>!h.archived).map(h=>{
   const fit=h.id==='fitness',monthly=h.cycle==='month'
   const hits=new Set(ticks.filter(t=>t.habit===h.id).map(t=>t.day))
   const notes=new Map(ticks.filter(t=>t.habit===h.id&&t.note).map(t=>[t.day,t.note]))
   const workouts=new Set()
-  if(fit)for(const r of s.rows)if(r.training&&isFit(r,stamp())){hits.add(activeDay(r));workouts.add(activeDay(r))}
+  if(fit)for(const r of s.rows)if(isWorkout(r,at)){hits.add(activeDay(r));workouts.add(activeDay(r))}
   const [from,to]=range(anchor,monthly?'month':'week')
   const total=days(from,to).filter(x=>hits.has(x)).length,pc=Math.min(100,Math.round(total*100/h.target))
   const monthTotal=month.filter(x=>hits.has(x)).length
@@ -71,20 +71,19 @@ export function coach(s,d=today()){
 }
 export function fitnessPage(s,d){
  const [a,b]=range(d,'week'),f=fitness(s.rows,s.config,d)
- const list=s.rows.filter(r=>r.training&&activeDay(r)>=a&&activeDay(r)<b).sort((u,v)=>v.end.localeCompare(u.end))
- const minutes=list.reduce((m,r)=>m+diff(r.end,r.start),0),withWeight=list.filter(r=>r.training.kg)
- const energy=r=>kcal(r.training.met,r.training.kg,diff(r.end,r.start))
- const dayCount=days(a,b).filter(v=>f.done.has(v)||s.rows.some(r=>isFit(r,stamp())&&activeDay(r)===v)).length
+ const at=stamp(),list=workoutList(s.rows,s.config,at).filter(r=>activeDay(r)>=a&&activeDay(r)<b)
+ const minutes=list.reduce((m,r)=>m+r.minutes,0),withWeight=list.filter(r=>r.energy!=null)
+ const dayCount=new Set(s.rows.filter(r=>isFit(r,at)&&activeDay(r)>=a&&activeDay(r)<b).map(activeDay)).size
  const target=s.config.habits.find(h=>h.id==='fitness'&&!h.archived&&h.cycle!=='month')?.target
  const quick=s.rows.filter(x=>x.kind==='habit'&&x.habit==='fitness'&&x.day>=a&&x.day<b&&x.note)
- const bars=days(a,b).map(x=>list.filter(y=>activeDay(y)===x).reduce((m,r)=>m+diff(r.end,r.start),0))
+ const bars=days(a,b).map(x=>list.filter(y=>activeDay(y)===x).reduce((m,r)=>m+r.minutes,0))
  return `${coach(s,d)}
  <section class="box fitBoard"><div class="fitRing" style="--angle:${Math.min(100,dayCount*100/(target||7))}%"><div><strong>${dayCount}</strong><small> / ${target||7} 天</small></div></div>
- <div class="grow"><small>本周运动 · ${list.length} 次</small><h2>${dur(minutes)}</h2><small>活动热量 · ${withWeight.length?withWeight.reduce((m,r)=>m+energy(r),0)+' 千卡'+(list.length===withWeight.length?'':'（部分）'):'未填体重'}</small><div>连续打卡 ${f.streak} 天</div></div>
+ <div class="grow"><small>本周运动 · ${list.length} 次</small><h2>${dur(minutes)}</h2><small>活动热量 · ${withWeight.length?withWeight.reduce((m,r)=>m+r.energy,0)+' 千卡'+(list.length===withWeight.length?'':'（部分）'):'暂无估算'}</small><div>连续打卡 ${f.streak} 天</div></div>
  <div class="fitWeek">${bars.map((n,i)=>btn('pick',`<small>${n||'·'}</small><i style="height:${Math.max(4,n*64/Math.max(1,...bars))}px;opacity:${n?1:.2}"></i>周${week[i]}`,'',d===shift(a,i)?'chosen':'',shift(a,i))).join('')}</div></section>
  <section class="box"><div class="flex wrap"><h3 class="grow">本周训练</h3>${!f.first&&d<=today()?btn('rest',f.rest?'取消休息日':'设为休息日','moon','link'):''}</div>
- ${list.map(r=>`<button class="row" data-act="edit" data-id="${r.id}">${ic('dumbbell')}<span class="grow">${esc(r.title)}<small>${short(r.day)} · ${r.start.slice(11)} – ${r.end.slice(11)} · ${dur(diff(r.end,r.start))}</small></span>${energy(r)==null?'':energy(r)+' 千卡'}${ic('chevron-right')}</button>`).join('')||'<p class="sub">记录一段运动，自动同步到日历与健身打卡。只点亮日期也可以。</p>'}${quick.map(x=>'<p class="note">'+x.day+' · 快捷打卡 · '+esc(x.note)+'</p>').join('')}</section>
- <small>快捷打卡只记天数。跨夜运动按结束日打卡，日历仍按实际时间拆分。连续 ${f.rules.days} 天未打卡，在 ${f.rules.at} 后扣 ${f.rules.cost} SAN，当天补记或休息即恢复。</small>`
+ ${list.map(r=>`<button class="row" data-act="edit" data-id="${r.id}">${ic('dumbbell')}<span class="grow">${esc(r.title)}<small>${r.training?'':'来自日历 · '}${short(r.day)} · ${r.start.slice(11)} – ${r.day===activeDay(r)?'':short(activeDay(r))+' '}${r.end.slice(11)} · ${r.minutes<diff(r.end,r.start)?'去重后 ':''}${dur(r.minutes)}</small></span>${r.energy==null?'':r.energy+' 千卡'}${ic('chevron-right')}</button>`).join('')||'<p class="sub">记录一段运动，自动同步到日历与健身打卡。只点亮日期也可以。</p>'}${quick.map(x=>'<p class="note">'+x.day+' · 快捷打卡 · '+esc(x.note)+'</p>').join('')}</section>
+ <small>日历中「运动」时段结束后自动打卡，点记录可修改原时段。重叠分钟只算一次，快捷打卡只记天数。跨夜运动按结束日打卡，日历仍按实际时间拆分。连续 ${f.rules.days} 天未打卡，在 ${f.rules.at} 后扣 ${f.rules.cost} SAN，当天补记或休息即恢复。</small>`
 }
 
 export function workoutForm(s,r={},day=today()){

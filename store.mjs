@@ -1,4 +1,4 @@
-import {classify,priorities,spans} from './public/projects.mjs'
+import {defaultPlans,focusTime,focusSegments,focusMatch,classify,priorities,spans} from './public/projects.mjs'
 import {coachDefaults,activities} from './public/fitness.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import path from 'node:path'
@@ -15,13 +15,16 @@ export const set=(k,v)=>db.prepare('INSERT OR REPLACE INTO meta VALUES(?,?)').ru
 export const rev=()=>get('revision',0)
 if(!get('coachSince'))set('coachSince',today())
 function upgrade(c){
- const sport=defaults.categories.find(v=>v.id==='sport')
- return {...c,categories:c.categories.some(v=>v.id==='sport')?c.categories:[...c.categories,sport],
+ const categories=[...c.categories,...defaults.categories.filter(v=>!c.categories.some(x=>x.id===v.id))]
+ return {...c,categories,plans:c.plans??structuredClone(defaultPlans),
   exercise:{...coachDefaults,since:get('coachSince'),...c.exercise}}
 }
 export function state(){
  const {rows,config,revision}=db.prepare("SELECT (SELECT json_group_array(json(body)) FROM records) rows,(SELECT v FROM meta WHERE k='rules') config,(SELECT v FROM meta WHERE k='revision') revision").get()
- return {rev:Number(revision||0),config:upgrade(config?JSON.parse(config):structuredClone(defaults)),rows:JSON.parse(rows)}
+ const list=JSON.parse(rows),settings=config?JSON.parse(config):structuredClone(defaults)
+ // Early installations could contain a legacy category without a saved configuration.
+ if(list.some(x=>x.cat==='life')&&!settings.categories.some(x=>x.id==='life'))settings.categories.push({id:'life',name:'生活',color:'#F28B56',cost:0})
+ return {rev:Number(revision||0),config:upgrade(settings),rows:list}
 }
 export function need(ok,msg='请检查输入'){if(!ok)throw Error(msg)}
 function str(x,n=120){need(x==null||typeof x==='string','请输入文本');need(!x||x.length<=n,'最多 '+n+' 字');return (x||'').trim()}
@@ -35,7 +38,9 @@ export function rules(c){
  for(const k in defaults.san)out.san[k]=number(c.san[k],10000)
  need(out.san.ceiling>0&&out.san.start<=out.san.ceiling,'SAN 上限应大于 0 且至少为起始值')
  for(const k of ['categories','habits']){
-  need(Array.isArray(c[k])&&c[k].length<=40,'最多 40 项')
+  // Allow room for new built-in categories when upgrading a full list.
+  const limit=k==='categories'?50:40
+  need(Array.isArray(c[k])&&c[k].length<=limit,'最多 '+limit+' 项')
   const seen=new Set()
   out[k]=c[k].map(x=>{
    const id=key(x.id),name=str(x.name,22)
@@ -45,6 +50,23 @@ export function rules(c){
   })
   if(k==='categories')need(defaults.categories.every(o=>seen.has(o.id)),'需保留基础分类')
  }
+ if(c.taskOrder!=null){
+  need(Array.isArray(c.taskOrder),'待办顺序无效')
+  out.taskOrder=c.taskOrder.map(key)
+  need(new Set(out.taskOrder).size===out.taskOrder.length,'待办顺序有重复')
+  if(c.taskFlat===true)out.taskFlat=true
+ }
+ need(Array.isArray(c.plans)&&c.plans.length<=100,'最多 100 个专注项目')
+ const names=new Set()
+ out.plans=c.plans.map(p=>{
+  const name=str(p.name,60),cat=key(p.cat),color=str(p.color,7)
+  need(name&&!names.has(name)&&out.categories.some(x=>x.id===cat)&&/^#[0-9a-f]{6}$/i.test(color),'请检查项目名称、颜色与日历分类，项目不能重名')
+  names.add(name)
+  need(Array.isArray(p.lines)&&p.lines.length<=100,'每个项目最多 100 个小项目')
+  const lines=p.lines.map(([l,w])=>[str(l,60),str(w,500)])
+  need(lines.every(([n])=>n)&&new Set(lines.map(([n])=>n)).size===lines.length,'小项目需有名称且不能重复')
+  return {name,cat,color,match:str(p.match,500),lines}
+ })
  return out
 }
 export function clean(x,c,old,now=stamp()){
@@ -57,6 +79,13 @@ export function clean(x,c,old,now=stamp()){
  if(kind==='event'){
   if(['work','break'].includes(x.shiftMode))r.shiftMode=x.shiftMode
   need(validStamp(x.start),'开始日期或时间不正确')
+  if(x.excludeFocus)r.excludeFocus=true
+  if(x.focusId||old?.focusId){
+   r.focusId=key(old?.focusId||x.focusId)
+   r.focusMs=number(old?.focusMs??x.focusMs,366*86400000,1,true)
+   if(old?.focusLink||x.focusLink)r.focusLink=key(old?.focusLink||x.focusLink)
+   r.private=true
+  }
   r.cat=c.categories.find(o=>o.id===x.cat)?.id||'study'
   r.start=x.start;r.running=!!x.running;r.allDay=!!x.allDay;r.win=!!x.win
   if(r.running){
@@ -99,7 +128,7 @@ export function clean(x,c,old,now=stamp()){
   }else if(kind==='habit'){
    need(r.day<=today(),'请勿提前打卡')
    need(c.habits.some(h=>h.id===x.habit),'未找到习惯');r.habit=x.habit
-  }else if(kind==='review'){need(['week','month','year'].includes(x.view));r.view=x.view;r.private=true}
+  }else if(kind==='review'){need(['day','week','month','year'].includes(x.view));r.view=x.view;r.private=true}
  }
  if(x.at){need(validTime(x.at));r.at=x.at}
  if(['task','count','birthday','event'].includes(kind)){
@@ -140,6 +169,9 @@ function save(s,changed,deleted,c,origin){
  const old=new Map(s.rows.map(x=>[x.id,x])),a=new Map(old)
  for(const id of deleted){need(a.has(id),'记录已不存在');a.delete(id)}
  for(const r of changed)a.set(r.id,r)
+ if(c.taskOrder)c={...c,taskOrder:c.taskOrder.filter(id=>a.get(id)?.kind==='task')}
+ const activeFocus=get('focusSession')
+ if(activeFocus)need(c.categories.some(x=>x.id===activeFocus.cat),'请先结束这个分类下的专注')
  verify([...a.values()],c)
  const ids=new Set([...deleted,...changed.map(x=>x.id)])
  set('undo',{prev:[...ids].flatMap(id=>old.has(id)?[old.get(id)]:[]),add:[...ids].filter(id=>!old.has(id)),config:s.config,origin})
@@ -158,7 +190,7 @@ export function commit(input,origin='本机',before){
    if(hit){const p=JSON.parse(hit.body);need(p.hash===hash,'同一请求编号已被使用');return p.result}
   }
   const s=state()
-  need(input.rev===s.rev,'另一处刚修改了记录，请刷新再试')
+  if(input.rev!==s.rev)throw Object.assign(Error('另一处刚修改了记录，请核对最新数据后重试'),{code:'REVISION_CONFLICT'})
   if(before)before(s)
   if(input.undo){
    const u=get('undo');need(u,'暂无可撤销的操作')
@@ -174,7 +206,7 @@ export function commit(input,origin='本机',before){
   for(const item of items){
    const old=item.id?s.rows.find(r=>r.id===item.id):null
    need(!item.id||old,'找不到原记录')
-   const smart=!old&&!item.line&&item.autoLine!==false&&['event','task','memo'].includes(item.kind)&&!item.training&&!item.importRef&&!item.shiftMode&&!item.allDay&&(!item.cat||['study','work'].includes(item.cat))
+   const smart=!old&&!item.line&&!(item.kind==='event'&&!item.project&&focusMatch(item,c.plans))&&item.autoLine!==false&&['event','task','memo'].includes(item.kind)&&!item.training&&!item.importRef&&!item.shiftMode&&!item.allDay&&(!item.cat||['study','work'].includes(item.cat))
    const r=clean(smart?{...item,...classify(item,s.rows)}:item,c,old)
    if(input.dedupe&&!old&&(keys.has(fingerprint(r))||r.importRef&&references.has(r.importRef))){skipped++;continue}
    if(r.importRef)references.add(r.importRef)
@@ -219,4 +251,44 @@ export function timerPlan(s,op,data={},at=stamp()){
  }
  need(items.length,'计时操作无效')
  return {items,rev:s.rev}
+}
+// Only the local, paired UI can operate this clock. A sequence number guards stale tabs.
+export const focusStatus=()=>({focus:get('focusSession'),focusSeq:get('focusSeq',0),clock:Date.now()})
+export function focusAction(v,now=Date.now()){
+ return tx(()=>{
+  let {focus:f,focusSeq:seq}=focusStatus()
+  need(v.seq===seq,'专注状态已变化，请刷新')
+  const op=v.op
+  if(op==='start'){
+   need(!f,'已有一段专注')
+   const s=state(),cat=key(v.cat),project=str(v.project),line=str(v.line),link=v.link?key(v.link):''
+   need(project&&s.config.categories.some(x=>x.id===cat),'请选择项目与日历分类')
+   if(link)need(s.rows.some(x=>x.id===link&&x.kind==='event'&&!x.allDay&&!x.focusId),'原时段已改变，请刷新')
+   f={id:'f'+randomUUID(),cat,project,line,link,follow:!!v.follow,title:str(v.title,500)||line||project,
+    target:number(v.minutes,1440,0,true)*60000,parts:[],live:now}
+  }else{
+   need(f,'没有进行中的专注')
+   const {due}=focusTime(f,now)
+   if(op==='stop'||due!=null&&due<=now){
+    const s=state()
+    const records=focusSegments(f,now,s.rows,s.config.plans).map(x=>({...clean({...x,kind:'event',focusId:f.id,private:true},s.config),updated:now,source:'专注计时'}))
+    if(records.length)save(s,records,[],s.config,'专注计时')
+    f=null
+   }else if(op==='pause'){
+    need(f.live!=null,'已经暂停')
+    if(now>f.live)f.parts.push([f.live,now])
+    f.live=null
+   }else if(op==='resume'){need(f.live==null,'专注正在进行');f.live=now}
+   else if(op==='cancel')f=null
+   else throw Error('专注操作无效')
+  }
+  set('focusSession',f);set('focusSeq',seq+1)
+  return focusStatus()
+ })
+}
+export function finishDue(now=Date.now()){
+ const f=get('focusSession')
+ if(!f?.target||f.live==null||focusTime(f,now).due>now)return false
+ focusAction({op:'stop',seq:get('focusSeq',0)},now)
+ return true
 }

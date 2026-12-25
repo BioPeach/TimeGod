@@ -22,7 +22,7 @@ function convert(t,zoneId){
 const sha=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,'0')).join('')
 function guess(label,cats){
  const match=cats.find(x=>label.includes(x.name))
- return match?.id||(/睡|sleep/i.test(label)?'sleep':/研究|论文|实验/.test(label)?'study':/运动|健身/.test(label)?'sport':/公司|办公|work/i.test(label)?'work':/交通|出行/.test(label)?'travel':'life')
+ return match?.id||(/睡|sleep/i.test(label)?'sleep':/课程|读书|学习/.test(label)?'study':/运动|健身/.test(label)?'sport':/公司|办公|work/i.test(label)?'work':/英语|外语|English/i.test(label)?'english':/创作|写作/.test(label)?'create':/情感/.test(label)?'emotion':/娱乐|游戏/.test(label)?'fun':'travel')
 }
 export async function readCalendars(files,{from,until,notes=false,categories=[]}){
  if(!validDay(from)||!validDay(until)||until<from)throw Error('请检查日期范围')

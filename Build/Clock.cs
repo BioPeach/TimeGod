@@ -11,7 +11,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Reflection;
 [assembly: AssemblyTitle("掌控时间的神")]
 [assembly: AssemblyProduct("掌控时间的神")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.2.0")]
 namespace TimeGod {
  class Clock: ApplicationContext {
   static string root=AppDomain.CurrentDomain.BaseDirectory;
@@ -30,7 +30,15 @@ namespace TimeGod {
     foreach(string file in locations){
      string browser=Environment.ExpandEnvironmentVariables(file);
      if(!File.Exists(browser))continue;
-     var b=new ProcessStartInfo(browser,"--no-first-run --no-default-browser-check --disable-sync --disable-background-networking --disable-features=msEdgeSidebarV2 --user-data-dir=\""+Path.Combine(data,"window")+"\" --app=\""+where+"\" --window-size=1420,945");
+     // Browser app bounds are in logical pixels. Keep a small margin for window borders.
+     Rectangle area=Screen.FromPoint(Cursor.Position).WorkingArea;
+     float scale;
+     using(Graphics g=Graphics.FromHwnd(IntPtr.Zero)){scale=96f/g.DpiX;}
+     int width=(int)(area.Width*scale), height=(int)(area.Height*scale);
+     int h=Math.Max(1,Math.Min(1094,height-12));
+     int w=Math.Max(1,Math.Min(width-12,Math.Max(850,h)));
+     string bounds=" --window-size="+w+","+h+" --window-position="+((int)(area.Left*scale)+(width-w)/2)+","+((int)(area.Top*scale)+(height-h)/2);
+     var b=new ProcessStartInfo(browser,"--no-first-run --no-default-browser-check --disable-sync --disable-background-networking --disable-features=msEdgeSidebarV2 --user-data-dir=\""+Path.Combine(data,"window")+"\" --app=\""+where+"\""+bounds);
      b.UseShellExecute=false;
      Process.Start(b);return;
     }
@@ -66,6 +74,7 @@ namespace TimeGod {
     if(s==null||leaving)return;
     control.BeginInvoke((MethodInvoker)delegate{
      if(s.Contains("\"ready\"")){ready=true;OpenWindow();}
+     if(s.Contains("\"focused\""))tray.ShowBalloonTip(20000,"专注完成","这一段已经记好，起身活动一下吧。",ToolTipIcon.Info);
      if(s.Contains("\"coach\""))tray.ShowBalloonTip(25000,"猫神来敲门","好几天没打卡啦。想一起伸个懒腰吗？今天也可以选休息日。",ToolTipIcon.Info);
      if(s.Contains("\"remind\""))tray.ShowBalloonTip(30000,title,"有事项到提醒时间了，点击查看。",ToolTipIcon.Info);
     });

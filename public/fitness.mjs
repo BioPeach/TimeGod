@@ -11,8 +11,40 @@ export const sports={
 export const activities=Object.fromEntries(Object.values(sports).flat().map(([id,name,met])=>[id,{name,met}]))
 export const coachDefaults={kg:null,days:3,at:'18:00',bonus:5,cost:4,notify:true}
 export const kcal=(met,kg,minutes)=>kg?Math.round(Math.max(0,met-1)*kg*minutes/60):null
-export const activeDay=r=>r.training?r.end.slice(0,10):r.day
-export const isFit=(r,now)=>!!(r.training&&r.end<=now||r.kind==='habit'&&r.habit==='fitness'&&r.day<=now.slice(0,10))
+// A completed calendar block is itself the check-in. Never persist a shadow habit or change the event editor.
+export const isWorkout=(r,now=stamp())=>!!(r.kind==='event'&&(r.training||r.cat==='sport')&&!r.allDay&&!r.running&&r.start&&r.end&&r.start<r.end&&r.end<=now)
+export const activeDay=r=>r.kind==='event'?r.end.slice(0,10):r.day
+export const isFit=(r,now=stamp())=>isWorkout(r,now)||r.kind==='habit'&&r.habit==='fitness'&&r.day<=now.slice(0,10)
+
+// Attribute each elapsed minute once, preferring an explicit workout over a
+// calendar block and the calendar block over a simultaneous focus session.
+export function workoutList(rows,c,now=stamp()){
+ const edges=[]
+ for(const r of rows){
+  if(!isWorkout(r,now))continue
+  const row={...r,minutes:0}
+  edges.push({at:r.start,row,begin:true},{at:r.end,row,begin:false})
+ }
+ edges.sort((a,b)=>a.at.localeCompare(b.at))
+ const active=new Set(),rank=r=>r.training?2:r.focusId?0:1
+ let prev
+ for(const {at,row,begin} of edges){
+  if(prev<at&&active.size){
+   let best
+   for(const item of active)if(!best||rank(item)>rank(best))best=item
+   best.minutes+=diff(at,prev)
+  }
+  if(begin)active.add(row)
+  else active.delete(row)
+  prev=at
+ }
+ return edges.filter(x=>!x.begin&&x.row.minutes).reverse().map(({row})=>{
+  const match=/hiit|高强度间歇/i.test(row.title)?activities.hiit:Object.values(activities).find(x=>x.name===row.title)
+  const t=row.training
+  row.energy=t?kcal(t.met,t.kg,row.minutes):match?kcal(match.met,c.exercise?.kg,row.minutes):null
+  return row
+ })
+}
 export function fitness(rows,c,d,now=stamp()){
  const rules={...coachDefaults,...c.exercise}
  const done=new Set(),rests=new Set()
@@ -24,7 +56,7 @@ export function fitness(rows,c,d,now=stamp()){
   if(day>d)continue
   done.add(day)
   if(last<day)last=day
-  if(day===d&&(!first||r.training&&!first.training))first=r
+  if(day===d&&(!first||r.kind==='event'&&first.kind!=='event'))first=r
  }
  const since=rules.since||now.slice(0,10)
  const idle=Math.max(0,len(last>since?last:since,d))
@@ -32,7 +64,7 @@ export function fitness(rows,c,d,now=stamp()){
  const overdue=!first&&!rest&&idle>=rules.days&&d+'T'+rules.at<=now
  let streak=0
  for(let j=d;done.has(j);j=shift(j,-1))streak++
- const praise=streak>=30?'连续 '+streak+' 天！本喵把金冠借你戴一戴。':streak>=7?'连续 '+streak+' 天，已经把运动变成了日常。真了不起！':streak>=2?'连续 '+streak+' 天啦！你又兑现了和自己的约定。':first?.training?'这 '+diff(first.end,first.start)+' 分钟，是你认真给自己的礼物。做得漂亮！':'今天的运动打卡成功，给你盖一枚猫爪印！'
+ const praise=streak>=30?'连续 '+streak+' 天！本喵把金冠借你戴一戴。':streak>=7?'连续 '+streak+' 天，已经把运动变成了日常。真了不起！':streak>=2?'连续 '+streak+' 天啦！你又兑现了和自己的约定。':first?.kind==='event'?'这 '+diff(first.end,first.start)+' 分钟，是你认真给自己的礼物。做得漂亮！':'今天的运动打卡成功，给你盖一枚猫爪印！'
  const message=first?praise:rest?'今天安心休息吧。猫神也要晒晒太阳。':overdue?'已经 '+idle+' 天没有运动打卡了。要一起伸个懒腰吗？累了就选休息日。':'今天想怎么动一动？散个步，也值得记上一笔。'
  return {first,rest,overdue,idle,message,streak,done,rules,delta:first?rules.bonus:overdue?-rules.cost:0}
 }

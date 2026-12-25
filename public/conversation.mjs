@@ -1,6 +1,6 @@
 import {today,validDay,shift,pad,diff,stamp,plus,weekday} from './core.mjs'
 import {parse} from './forms.mjs'
-import {classify,priorities,spans} from './projects.mjs'
+import {focusMatch,classify,priorities,spans} from './projects.mjs'
 export function planBatch(raw,rows){
  return raw.trim().split(/\r?\n/).filter(x=>x.trim()).map((l,i)=>{
   const pieces=l.split(/[|｜]/).map(x=>x.trim())
@@ -21,7 +21,7 @@ export function prepareChat(items,s){
    if(!name||!validDay(day)||day>today()||s.rows.some(r=>r.kind==='habit'&&r.day===day&&r.habit===h?.id)){extra.push((name||'习惯')+' · '+(day||'无日期')+' 已有记录或日期待核对');continue}
    x={kind:'habit',day,habit:h?.id||'',title:name.slice(0,22),note:String(x.note||'').slice(0,30000),newHabit:!h}
   }
-  if(['event','memo','task'].includes(x.kind))x={...x,...classify(x,s.rows)}
+  if(['event','memo','task'].includes(x.kind)&&!(x.kind==='event'&&!x.project&&focusMatch(x,s.config?.plans)))x={...x,...classify(x,s.rows)}
   const key=JSON.stringify([x.kind,x.start,x.end,x.day,x.at,x.title,x.project,x.line])
   if(x.kind==='event'&&!(x.end>x.start&&diff(x.end,x.start)<=1440*366)){extra.push(x.title);continue}
   index.set(key,x)
@@ -59,7 +59,7 @@ const interval=new RegExp('^(.{0,80}?)(?:从)?'+timePart+'\\s*(?:一直)?(?:睡|
 const point=new RegExp('^'+timePart+'[,，:、\\s]*(.*)$')
 function activityTitle(t){return t.replace(/^(?:我|一直在|在做|正在|在|去|做了|用来|忙着|处理了)/,'').replace(/[。！!]+$/,'').trim()}
 function localEvent(title,start,end){
- const cat=/睡觉|睡眠|补觉|睡了|午睡/.test(title)?'sleep':/散步|运动|骑行|健身|跑步|游泳|瑜伽|打球|快走|力量训练/.test(title)?'sport':/娱乐|游戏|看电影|刷手机|追剧/.test(title)?'fun':/通勤|路上|上班路|地铁/.test(title)?'travel':/文献|学习|写作|实验|科研|复习|读书|上课/.test(title)?'study':/午饭|早餐|午休|晚餐|午餐|吃饭|休息/.test(title)?'life':'work'
+ const cat=/睡觉|睡眠|补觉|睡了|午睡/.test(title)?'sleep':/散步|运动|骑行|健身|跑步|游泳|舞蹈|跳舞|滑板|瑜伽|打球|快走|力量训练|晨跑|夜跑|HIIT|高强度间歇/i.test(title)?'sport':/娱乐|游戏|看电影|刷手机|追剧/.test(title)?'fun':/通勤|路上|上班路|地铁/.test(title)?'travel':/英语|外语|听力|背单词/i.test(title)?'english':/创作|剪辑|剪视频|手作|写小说/.test(title)?'create':/社交|约会|陪家人/.test(title)?'emotion':/学习|写作|阅读|复习|读书|上课/i.test(title)?'study':/午饭|早餐|午休|晚餐|午餐|吃饭|休息/.test(title)?'travel':'work'
  return {kind:'event',cat,title:title.slice(0,500),start,end,day:start.slice(0,10),note:title.length>500?title.slice(0,30000):''}
 }
 function interpret(original,anchor,initial,known,natural){
@@ -83,12 +83,13 @@ function interpret(original,anchor,initial,known,natural){
  const hits=[]
  const tick=(name,note='')=>{
   const habit=known.find(h=>h.name===name)
+  if(habit?.id==='fitness'&&hits.some(r=>r.kind==='event'&&r.cat==='sport'))return
   if(day<=today()&&!hits.some(r=>r.kind==='habit'&&r.title===name))hits.push({kind:'habit',day,title:name,habit:habit?.id,note})
  }
  const addHabits=(body,detail='')=>{
   const exact=known.filter(h=>body.includes(h.name))
   for(const h of exact)tick(h.name,detail)
-  if(/运动了|跑了|跑步|晨跑|夜跑|骑行|游泳|健身|瑜伽|力量训练|打了.{0,3}球/.test(body)&&!exact.some(x=>x.id==='fitness')&&known.some(x=>x.id==='fitness'))tick(known.find(x=>x.id==='fitness').name,detail)
+  if(/运动了|跑了|跑步|晨跑|夜跑|骑行|游泳|健身|瑜伽|力量训练|HIIT|高强度间歇|打了.{0,3}球/i.test(body)&&!exact.some(x=>x.id==='fitness')&&known.some(x=>x.id==='fitness'))tick(known.find(x=>x.id==='fitness').name,detail)
  }
  if(span){
   const [,before,p1,a,tom,p2,b,after]=span
@@ -149,7 +150,7 @@ export function extractChat(raw,anchor,s,includeAssistant=false,natural=false){
  let base=anchor,day=anchor,bot=false
  const rows=[],unparsed=[]
  const known=s.config.habits.filter(h=>!h.archived)
- for(const original of raw.replace(/\*\*/g,'').split(/\r?\n|[；;。！!]\s*|[，,]\s*(?=(?:然后|另外|还有|还|我)?(?:帮我|请|提醒|明天|明早|明晚|今天|今晚|今早|后天|昨天|昨晚|下周|周[一二三四五六日]|上午|下午|晚上|刚才|刚刚|健身|跑步|打卡|待办|记得|阅读了|吃到|看到了|美食|美景|快乐|成果|完成了|要去|要做|需要|洗澡|运动了|散步了|喝到|[0-9]{1,2}[:：]))/)){
+ for(const original of raw.replace(/\*\*/g,'').split(/\r?\n|[；;。！!]\s*|[，,]\s*(?=(?:然后|另外|还有|还|我)?(?:帮我|请|提醒|明天|明早|明晚|今天|今晚|今早|后天|昨天|昨晚|下周|周[一二三四五六日]|上午|下午|晚上|刚才|刚刚|健身|跑步|打卡|待办|记得|阅读了|吃到|看到了|美食|美景|快乐|成果|完成了|要去|要做|需要|运动了|散步了|喝到|[0-9]{1,2}[:：]))/)){
   let line=original.trim().replace(/^[#>•\-\s]+/,'').replace(/^\d+[、.]\s+/,'')
   if(!line)continue
   const who=line.match(/^(用户|我说|你说|User|You|我|AI|助手|Dot|ChatGPT|Assistant|Gemini|Claude)(?:(?:\s*说)?\s*[：:]\s*|$)/i)

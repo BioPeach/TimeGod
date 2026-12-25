@@ -15,7 +15,7 @@ export const segment=(act,items,selected)=>`<div class="segment">${Object.entrie
 export const duo=(...v)=>'<div class="duo">'+v.join('')+'</div>'
 export const titles={event:'日历事件',task:'待办与提醒',memo:'详细日志',timer:'开始计时',joy:'快乐与成果',birthday:'生日',count:'重要日',habit:'习惯打卡',review:'复盘笔记'}
 export function inputs(kind,r,config,date,projects){
- const d=r.day||date,t=stamp().slice(11),cat=select('cat','时间分类',r.cat||'study',Object.fromEntries(config.categories.map(o=>[o.id,o.name])))
+ const d=r.day||date,t=stamp().slice(11),cat=select('cat','时间分类',r.cat==='life'?'travel':r.cat||'study',Object.fromEntries(config.categories.map(o=>[o.id,o.name])))
  const project=field('project','大项目',r.project,'text','list="projectList" placeholder="可选，支持新建"')+`<datalist id="projectList">${projects.map(p=>'<option value="'+esc(p)+'"></option>').join('')}</datalist>`
  const group=duo(project,field('line','小项目',r.line,'text','maxlength="120" list="lineList" placeholder="按标题智能建议"'))+'<datalist id="lineList"></datalist><div class="flex"><small class="grow" id="suggestion"></small>'+btn('guess','智能归类','sparkles','link tiny')+'</div>'
  const dateField=(val,optional=false)=>field('day',optional?'安排日期（可空）':'日期',val,'date',optional?'':'required')
@@ -34,7 +34,7 @@ export function inputs(kind,r,config,date,projects){
  if(kind==='memo')return title+dateField(d)+group+notes+privacy
  const start=r.start||d+'T'+t.slice(0,3)+'00',end=r.end||plus(start,60)
  if(kind==='timer')return title+cat+group+field('start','开始时间',r.start||stamp(),'datetime-local','required max="'+stamp()+'"')+notes+privacy
- return title+cat+group+check('allDay','全天',r.allDay)+duo(field('start','开始',start,'datetime-local','required'),field('end','结束',r.running?stamp():end,'datetime-local','required'))+(r.running?check('running','保持计时中',true):'')+check('win','记作一次工作成果（+'+config.san.win+' SAN）',r.win)+notes+reminder+privacy
+ return title+cat+group+check('excludeFocus','不计入专注项目',r.excludeFocus)+check('allDay','全天',r.allDay)+duo(field('start','开始',start,'datetime-local','required'),field('end','结束',r.running?stamp():end,'datetime-local','required'))+(r.running?check('running','保持计时中',true):'')+check('win','记作一次工作成果（+'+config.san.win+' SAN）',r.win)+notes+reminder+privacy
 }
 export function valueOf(form,r,kind){
  const o=Object.fromEntries(new FormData(form))
@@ -50,8 +50,12 @@ function suggest(t){
  if(/睡觉|睡眠|午睡|补觉|睡了/.test(t))return 'sleep'
  if(/通勤|路上|地铁|开车|公交/.test(t))return 'travel'
  if(/游戏|刷手机|娱乐|追剧|电影/.test(t))return 'fun'
- if(/午休|午饭|吃饭|晚饭|早餐|健身|散步/.test(t))return 'life'
- if(/邮件|汇报|日常工作|开会|周报/.test(t))return 'work'
+ if(/运动|健身|散步|跑步|游泳|跳舞|舞蹈|瑜伽|滑板|HIIT|高强度间歇/i.test(t))return 'sport'
+ if(/午休|午饭|吃饭|晚饭|早餐/.test(t))return 'travel'
+ if(/英语|外语|背单词|听力/i.test(t))return 'english'
+ if(/创作|剪视频|剪辑|写小说|写公众号|手作/.test(t))return 'create'
+ if(/社交|约会|陪家人/.test(t))return 'emotion'
+ if(/邮件|汇报|日常工作|开会|周会/.test(t))return 'work'
  return 'study'
 }
 // Parse explicit statements only. The result always goes through the review form.

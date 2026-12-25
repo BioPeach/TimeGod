@@ -63,3 +63,56 @@ export async function saveFiles(save){
  await save(selected,{dedupe:true},'已导入 '+selected.length+' 条私密日程',rev)
  batch=null
 }
+
+// Minimal uncompressed UTF-8 ZIP for a local DOCX download. No account or cloud service.
+function docArchive(parts){
+ const bytes=new TextEncoder(),pieces=[],directory=[]
+ const word=(n)=>[n&255,(n>>>8)&255],long=n=>[...word(n),...word(n>>>16)]
+ let offset=0,size=0
+ for(const [file,content] of Object.entries(parts)){
+  const path=bytes.encode(file),data=bytes.encode(content)
+  let crc=-1
+  for(const byte of data){
+   crc^=byte
+   for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)
+  }
+  const header=[...word(20),...word(2048),...word(0),...word(0),...word(33),...long(~crc),...long(data.length),...long(data.length),...word(path.length),0,0]
+  const record=Uint8Array.from([...long(0x04034b50),...header,...path])
+  const central=Uint8Array.from([...long(0x02014b50),...word(20),...header,...long(0),...word(0),...long(0),...long(offset),...path])
+  pieces.push(record,data);directory.push(central)
+  offset+=record.length+data.length;size+=central.length
+ }
+ const count=directory.length
+ return new Blob([...pieces,...directory,Uint8Array.from([...long(0x06054b50),...long(0),...word(count),...word(count),...long(size),...long(offset),0,0])],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})
+}
+// Generate the daily document from plain text and a standalone layout.
+export function workDocument(paragraphs){
+ const pkg='http://schemas.openxmlformats.org/package/2006/',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships/'
+ const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+ const run=(text,bold,heading=false)=>{
+  const content=esc(text).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').replace(/\r?\n/g,'</w:t><w:br/><w:t xml:space="preserve">')
+  const style='<w:rFonts w:ascii="Calibri" w:eastAsia="微软雅黑" w:hAnsi="Calibri"/>'+(bold?'<w:b/>':'')+
+   '<w:color w:val="'+(heading?'523DAD':bold?'25263D':'505168')+'"/><w:sz w:val="'+(heading?32:22)+'"/>'
+  return '<w:r><w:rPr>'+style+'</w:rPr><w:t xml:space="preserve">'+content+'</w:t></w:r>'
+ }
+ const body=paragraphs.map(x=>{
+  const props=x.level?(x.keep?'<w:keepNext/>':'')+'<w:spacing w:after="260"/><w:outlineLvl w:val="0"/>':
+   '<w:widowControl/><w:spacing w:after="150" w:line="330" w:lineRule="auto"/><w:ind w:left="320" w:hanging="320"/>'
+  const title=run((x.list?'•  ':'')+x.text,x.level||x.list,!!x.level)
+  return '<w:p><w:pPr>'+props+'</w:pPr>'+title+(x.body?run('　'+x.body,false):'')+'</w:p>'
+ }).join('')
+ const page='<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1360" w:right="1340" w:bottom="1360" w:left="1340" w:header="700" w:footer="700" w:gutter="0"/></w:sectPr>'
+ const relation=items=>'<Relationships xmlns="'+pkg+'relationships">'+items.map(([type,file],i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rel+type+'" Target="'+file+'"/>').join('')+'</Relationships>'
+ const types={document:'wordprocessingml.document.main'}
+ return docArchive({
+  '[Content_Types].xml':'<Types xmlns="'+pkg+'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+Object.entries(types).map(([k,t])=>'<Override PartName="/word/'+k+'.xml" ContentType="application/vnd.openxmlformats-officedocument.'+t+'+xml"/>').join('')+'</Types>',
+  '_rels/.rels':relation([['officeDocument','word/document.xml']]),
+  'word/document.xml':'<w:document xmlns:w="'+ns+'"><w:body>'+body+page+'</w:body></w:document>'
+ })
+}
+export function downloadLog(file,blob){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(blob);a.download=file
+ document.body.append(a);a.click();a.remove()
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}

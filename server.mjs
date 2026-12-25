@@ -7,7 +7,7 @@ import os from 'node:os'
 import {randomBytes,randomInt,createHash,X509Certificate} from 'node:crypto'
 import {spawnSync} from 'node:child_process'
 import {createRequire} from 'node:module'
-import {base,dir,get,set,rev,state,commit,timerPlan,backup,need,replaceSnapshot} from './store.mjs'
+import {base,dir,get,set,rev,state,focusStatus,focusAction,finishDue,commit,timerPlan,backup,need,replaceSnapshot} from './store.mjs'
 import {alerts,stamp,today} from './public/core.mjs'
 import {sync,syncInfo,startSync} from './sync.mjs'
 import {assistant,modelDraft,saveModel} from './api.mjs'
@@ -140,8 +140,9 @@ function handler(phone,host){
    }
    if(phone?!get('phones',[]).includes(hash(key)):key!==desktop)return send({error:'请重新连接'},401)
    const v=await jsonBody(req),op=route.slice(1)
-   if(op==='poll')return send({rev:rev(),now:stamp(),version})
-   if(op==='state')return send({...state(),phone,now:stamp(),version})
+   if(op==='poll')return send({rev:rev(),focusSeq:get('focusSeq',0),now:stamp(),version})
+   if(op==='state')return send({...state(),...focusStatus(),phone,now:stamp(),version})
+   if(op==='focus')return send(focusAction(v))
    if(op==='save'){
     const {items,config,rev,remove,undo,dedupe,requestId}=v
     return send(commit({items,config,rev,remove,undo,dedupe,requestId},phone?'移动端':'本机'))
@@ -154,7 +155,7 @@ function handler(phone,host){
    if(op==='logout'&&phone){set('phones',get('phones',[]).filter(k=>k!==hash(key)));return send(true)}
    if(phone)return send({},403)
    return send(await desktopCommands(op,v))
-  }catch(e){send({error:e.message||'操作未完成'},400)}
+  }catch(e){send({error:e.message||'操作未完成'},e.code==='REVISION_CONFLICT'?409:400)}
  }
 }
 function schedule(){
@@ -175,6 +176,8 @@ function schedule(){
 const server=http.createServer(handler(false,local))
 server.on('error',e=>{process.stderr.write(e.code||'启动失败');process.exit(1)})
 server.listen(port,'127.0.0.1',async()=>{
+ const checkFocus=()=>{try{if(finishDue())notify({type:'focused'})}catch(e){process.stderr.write('专注保存失败 '+e.message+'\n')}}
+ checkFocus();setInterval(checkFocus,1000).unref()
  rotate();notify({type:'ready'})
  if(process.env.TG_TEST)return
  startSync()
