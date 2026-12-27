@@ -45,11 +45,14 @@ function trend(buckets){
  const max=Math.max(1,...buckets.map(x=>x.total))
  const pts=buckets.map((o,i)=>[900*(i+.5)/buckets.length,145-o.total/max*135])
  const coords=pts.map(p=>p.join(',')).join(' ')
- return `<div class="curve"><span class="topTick">${dur(max)}</span><svg viewBox="0 0 900 145" preserveAspectRatio="none" aria-label="各时段已记录时长">
+ return `<div class="timeViewport"><div class="curve" style="--n:${buckets.length}"><svg viewBox="0 0 900 145" preserveAspectRatio="none" aria-label="各时段已记录时长">
   <defs><linearGradient x1="0" y1="0" x2="0" y2="1" id="timeFill"><stop stop-color="#fb963b" stop-opacity=".58"/><stop offset="1" stop-color="#fb963b" stop-opacity=".06"/></linearGradient></defs>
   <polygon points="${pts[0][0]},145 ${coords} ${pts.at(-1)[0]},145" fill="url(#timeFill)"/>
   <polyline points="${coords}" fill="none" stroke="#f59637" stroke-width="2.4" vector-effect="non-scaling-stroke"/></svg>
-  <div>${buckets.map((v,i)=>btn('reviewDate',buckets.length<15||i%5===0?esc(v.label):'','','',v.day,v.day+'　'+dur(v.total))).join('')}</div></div>`
+  <div>${buckets.map((v,i)=>{
+   const point=`<i style="top:${pts[i][1]/145*100}%"></i><small>${esc(v.label)}</small>`
+   return btn('reviewDate',point,'','',v.day,v.day+'　'+dur(v.total))
+  }).join('')}</div></div></div>`
 }
 export function plots(o,groups,a,b,view,prior){
  const cats=groups.filter(c=>o.cats[c.id]).map(c=>({...c,total:o.cats[c.id]})).sort((x,y)=>y.total-x.total)
@@ -73,4 +76,82 @@ export function plots(o,groups,a,b,view,prior){
  <section class="box"><h3>时间分布</h3><small>每${unit}各分类累计用时，点击柱形查看明细</small>${stacked(data,cats)+legend(cats)}</section>
  ${view==='year'?'':`<section class="box"><h3>${view==='month'?+a.slice(5,7)+'月的':''}时间块</h3><small>每格一小时，采用这一小时占时最长的分类色，点击查看明细。</small>${hoursTable(list,o.slices,cats,view==='week')+legend(cats.map(c=>({...c,name:c.name+' '+dur(c.total)})))}</section>`}
  <section class="box"><h3>与${({day:'前一天',week:'上周',month:'上月',year:'上年'})[view]}对比</h3><small>上一完整周期 → 当前所选周期，未结束的周期统计至此刻</small><div class="plot shares">${ring(cats,o.total,'本期合计')}<div class="grow">${compare}</div></div></section>`
+}
+// Work in pixels for all responsive charts. Test the
+// whole text box, not just its centre, against the line on either side of a dot.
+function plotLabelPositions(points,width,grid,gap){
+ const placed=[]
+ const overlaps=(a,b)=>Math.abs(a.x-b.x)<(a.w+b.w)/2+gap/2&&Math.abs(a.y-b.y)<(a.h+b.h)/2+gap/2
+ function crosses(box){
+  const left=box.x-box.w/2-gap,right=box.x+box.w/2+gap
+  const top=box.y-box.h/2-gap,bottom=box.y+box.h/2+gap
+  return points.some((p,i)=>{
+   if(!p)return false
+   if(p.x+p.r>left&&p.x-p.r<right&&p.y+p.r>top&&p.y-p.r<bottom)return true
+   const q=points[i+1]
+   if(!q||q.x<left||p.x>right)return false
+   const slope=(q.y-p.y)/(q.x-p.x)
+   const a=p.y+slope*(Math.max(p.x,left)-p.x),b=p.y+slope*(Math.min(q.x,right)-p.x)
+   return Math.min(a,b)<=bottom&&Math.max(a,b)>=top
+  })
+ }
+ return points.map((p,i)=>{
+  if(!p?.w)return null
+  const {w,h,r}=p
+  const near=[points[i-1],points[i+1]].filter(Boolean)
+  const trough=near.length&&near.every(q=>q.y<p.y)
+  const preferred=trough?1:-1
+  let best=null,cost=Infinity
+  for(const side of [preferred,-preferred]){
+   for(const extra of [0,gap,2*gap]){
+    const y=p.y+side*(r+gap+1+h/2+extra)
+    const onGrid=grid.some(t=>Math.abs(t-y)<h/2+1)
+    for(const dx of [0,-w/4,w/4,-w/2-gap,w/2+gap]){
+     const x=Math.max(w/2,Math.min(width-w/2,p.x+dx))
+     const score=Math.abs(x-p.x)+extra+(side===preferred?0:gap)+(onGrid?gap*3:0)
+     if(score>=cost)continue
+     const box={x,y,w,h}
+     if(placed.some(b=>overlaps(box,b))||crosses(box))continue
+     best=box;cost=score
+    }
+   }
+  }
+  if(best)placed.push(best)
+  return best
+ })
+}
+export function layoutPlotLabels(viewport){
+ const root=viewport.firstElementChild
+ const rect=root.getBoundingClientRect()
+ if(!rect.width)return
+ const css=getComputedStyle(root)
+ const available=viewport.clientWidth-parseFloat(css.marginLeft)-parseFloat(css.marginRight)
+ const grid=Array.from(root.querySelectorAll('.sanTick,svg>line'),el=>el.getBoundingClientRect().top-rect.top)
+ const points=Array.from(root.querySelectorAll('button'),el=>{
+  const mark=el.querySelector('.pointMark,i'),text=el.querySelector('b')
+  if(!mark||!text)return null
+  const m=mark.getBoundingClientRect(),t=text.getBoundingClientRect()
+  return {y:m.top+m.height/2-rect.top,r:m.width/2,w:t.width,h:t.height,text,
+   anchor:text.parentElement.getBoundingClientRect().top-rect.top}
+ })
+ // Dense monthly and hourly plots can scroll. Widen only as much as
+ // necessary, so a label is never dropped to fit a narrow viewport.
+ const minStep=Math.ceil(Math.max(30,...points.map(p=>p?Math.max(p.w+6,2*p.r+5):0)))
+ let width=Math.max(available,minStep*points.length),labels
+ for(;;){
+  points.forEach((p,i)=>{if(p)p.x=width*(i+.5)/points.length})
+  labels=plotLabelPositions(points,width,grid,4)
+  if(points.every((p,i)=>!p||labels[i])||width>=points.length*(minStep*2+32))break
+  width+=points.length*8
+ }
+ root.style.minWidth=width>available?width+'px':''
+ points.forEach((p,i)=>{
+  if(!p)return
+  const b=labels[i],style=p.text.style
+  style.visibility=b?'visible':'hidden'
+  if(b){
+   style.left='calc(50% + '+(b.x-p.x)+'px)'
+   style.top=(b.y-p.anchor)+'px'
+  }
+ })
 }

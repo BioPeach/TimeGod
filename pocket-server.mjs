@@ -82,7 +82,7 @@ export function reconcile(v){
 const used=new Map()
 const derive=id=>createHmac('sha256',Buffer.from(stored('phoneBoxRoot'),'base64url')).update(id).digest()
 const encode=b=>Buffer.from(b).toString('base64url')
-export function iosMessage(envelope,pair,consume,run){
+export function iosMessage(envelope,pair,consume,run,hosts=[],autoHost=hosts.length>1){
  const {id,nonce,cipher}=envelope,now=Date.now()
  need(typeof id==='string'&&typeof nonce==='string'&&typeof cipher==='string'&&/^[\w-]{32}$/.test(nonce),'同步消息格式错误')
  const linking=id==='link'
@@ -98,18 +98,21 @@ export function iosMessage(envelope,pair,consume,run){
  used.set(nonce,now+360000)
  let reply
  try{
-  if(linking){
+  // A phone can race authenticated probes on two routes. Only the later,
+  // single link request may consume a ticket or register the device.
+  if(op==='probe')reply={server:serverId(),hosts,autoHost}
+  else if(linking){
    need(op==='link'&&(!data.server||data.server===serverId()),'这不是原来配对的电脑')
    const device='ios-'+token()
    set('phones',[...get('phones',[]).slice(-11),device])
    consume()
-   reply={device,key:encode(derive(device)),server:serverId()}
+   reply={device,key:encode(derive(device)),server:serverId(),hosts,autoHost}
   }else{
    reply=run(op,data,id)
    // Existing Scriptable clients read version on both paths to decide
    // whether to offer the signed script. Leave browser sync unchanged.
    if((op==='poll'||op==='pocket')&&reply?.version===version)
-    reply={...reply,version:phoneVersion,desktopVersion:version}
+    reply={...reply,version:phoneVersion,desktopVersion:version,hosts,autoHost}
   }
  }catch(e){reply={error:e.message}}
  const n=randomBytes(24)

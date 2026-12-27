@@ -1,6 +1,6 @@
 // Variables used by Scriptable.
 // icon-color: deep-purple; icon-glyph: calendar-alt;
-// 掌控时间的神 · 手机 1.3.7  |  原生日程清单  |  将此脚本命名为 TimeGod
+// 掌控时间的神 · 手机 1.3.9  |  原生日程清单  |  将此脚本命名为 TimeGod
 // Offline by default. No network requests from widgets. The only transport
 // is a paired private IP with authenticated encryption inside local HTTPS.
 const fm=FileManager.local()
@@ -36,6 +36,7 @@ function randomNonce(){
  return new Uint8Array(u.slice(0,48).match(/../g).map(x=>parseInt(x,16)))
 }
 function privateHost(host){
+ if(typeof host!=='string')return false
  const m=/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):17896$/.exec(host)
  if(!m||m.slice(1).some(s=>+s>255||String(+s)!==s))return false
  const [a,b]=m.slice(1).map(Number)
@@ -52,11 +53,10 @@ function getBox(){
  }
  return cryptoBox
 }
-async function request(op,data,auth=current()){
- if(!auth||!privateHost(auth.host)||!/^[\w-]{43}$/.test(auth.key))throw Error('请重新扫描电脑上的 iPhone 配对码。')
+async function exchangeAt(host,op,data,auth){
  const key=bytes(auth.key),box=getBox(),n=randomNonce(),nonce=b64(n)
  const payload=new Uint8Array(Data.fromString(JSON.stringify({op,data,ts:Date.now()})).getBytes())
- const req=new Request('https://'+auth.host+'/pocket-box')
+ const req=new Request('https://'+host+'/pocket-box')
  req.method='POST'
  req.allowInsecureRequest=true
  req.onRedirect=()=>null
@@ -67,7 +67,7 @@ async function request(op,data,auth=current()){
  try{result=await req.loadJSON()}catch{throw Error('未连接电脑。记录保存在手机上，请检查两端网络。')}
  if(!result?.cipher||!result.nonce){
   const why=result?.error==='请将两端时间设为自动'?'请将电脑和 iPhone 的日期与时间设为自动。'
-   :op==='link'?'二维码可能已用过或过期。已配对可直接点 TimeGod。首次配对请在电脑点「换新码」再扫一次。'
+   :auth.device==='link'?'二维码可能已用过或过期。已配对可直接点 TimeGod。首次配对请在电脑点「换新码」再扫一次。'
    :'配对已失效，请在电脑打开「手机与同步 → iPhone 配对」并扫描新码。'
   throw Object.assign(Error(why),{status:401})
  }
@@ -77,6 +77,65 @@ async function request(op,data,auth=current()){
  if(msg.nonce!==nonce)throw Error('同步响应不匹配')
  if(msg.reply?.error)throw Error(msg.reply.error)
  return msg.reply
+}
+// Race authenticated, read-only probes. Even a one-use QR or a write with
+// a lost reply is submitted exactly once, to a single verified endpoint.
+function hostList(host,others){
+ const alt=Array.isArray(others)&&others.find(h=>h!==host&&privateHost(h))
+ return alt?[host,alt]:[host]
+}
+async function selectHost(auth){
+ if(!auth||!privateHost(auth.host)||typeof auth.key!=='string'||!/^[\w-]{43}$/.test(auth.key))throw Error('请重新扫描电脑上的 iPhone 配对码。')
+ const hosts=hostList(auth.host,auth.hosts)
+ if(hosts.length===1)return auth.host
+ try{
+  return await Promise.any(hosts.map(async host=>{
+   const probe=await exchangeAt(host,'probe',{},auth)
+   if(!probe?.server||auth.server&&probe.server!==auth.server)throw Error('请连接原来配对的电脑。')
+   return host
+  }))
+ }catch(e){
+  // A stale LAN address must not pause sync if the VPN is merely offline.
+  throw e.errors?.find(x=>x.status!==401)||e.errors?.[0]||e
+ }
+}
+function learnedHosts(auth,host,reply){
+ const hosts=hostList(host,reply.hosts)
+ if(reply.autoHost&&hosts.length===1){
+  // A temporarily disconnected adapter can be the only route next time.
+  const other=hostList(auth.host,auth.hosts).find(h=>h.startsWith('100.')!==host.startsWith('100.'))
+  if(other)hosts.push(other)
+ }
+ return hosts
+}
+const sameDevice=(a,b)=>a?.device===b?.device&&a?.key===b?.key&&a?.server===b?.server
+let routeSerial=0,lastRoute=0
+async function request(op,data,auth=current()){
+ const serial=++routeSerial
+ const host=await selectHost(auth)
+ const linked=auth.device!=='link'&&op!=='logout'
+ if(linked&&!sameDevice(auth,current()))throw Error('配对已变化，请重新打开 TimeGod。')
+ const reply=await exchangeAt(host,op,data,auth)
+ if(op==='link'){
+  const {device,key,server}=reply
+  if(!server||!device?.startsWith('ios-')||!/^[\w-]{43}$/.test(key))throw Error('配对响应不完整，请在电脑上换新码。')
+  return {device,key,server,host,hosts:learnedHosts(auth,host,reply)}
+ }
+ if(linked&&!sameDevice(auth,current()))throw Error('配对已变化，请重新打开 TimeGod。')
+ if(op==='poll'||op==='pocket'){
+  if(reply.server&&reply.server!==auth.server)throw Error('请连接原来配对的电脑。')
+  // Only encrypted replies can update the keychain. Do not put local
+  // addresses into calendar snapshots, or restore an older pairing.
+  if(serial>lastRoute&&Array.isArray(reply.hosts)&&reply.hosts.length){
+   lastRoute=serial
+   const next={...auth,host,hosts:learnedHosts(auth,host,reply)}
+   const prev=JSON.stringify(auth)
+   if(JSON.stringify(next)!==prev&&JSON.stringify(current())===prev)Keychain.set(credential,JSON.stringify(next))
+  }
+  delete reply.hosts
+  delete reply.autoHost
+ }
+ return reply
 }
 async function alarms(reminders){
  const upcoming=reminders.filter(r=>r.at>Date.now()+500).slice(0,48)
@@ -206,18 +265,18 @@ async function run(){
  const q=args.queryParameters||{}
  let scanned=false
  if(q.ticket&&q.host){
-  const auth={host:q.host,key:q.ticket,device:'link'}
-  const prior=read('cache')?.server||current()?.server||''
   const old=current()
+  const prior=read('cache')?.server||old?.server||''
+  const auth={host:q.host,hosts:[q.alt],key:q.ticket,device:'link',server:prior}
   // Don't send anything from the local cache to an unverified QR destination.
   const reply=await request('link',{},auth)
-  if(prior&&reply.server!==prior){
-   try{await request('logout',{},{...reply,host:q.host})}catch{}
+  if(prior&&reply.server!==prior||!sameDevice(old,current())){
+   try{await request('logout',{},{...reply,hosts:[]})}catch{}
    throw Error('请连接原来的电脑，手机修改已保留。')
   }
-  Keychain.set(credential,JSON.stringify({...reply,host:q.host}));scanned=true
+  Keychain.set(credential,JSON.stringify(reply));scanned=true
   if(old&&old.server===reply.server){
-   try{await request('logout',{},{...old,host:q.host})}catch{}
+   try{await request('logout',{},{...old,host:reply.host,hosts:[]})}catch{}
   }
  }
  if(!scanned&&q.widget){

@@ -9,10 +9,10 @@
   button.disabled=true
   const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),15000)
   try{
-   const response=await fetch('/TimeGod.js?build=1.3.7',{cache:'no-store',signal:abort.signal})
+   const response=await fetch('/TimeGod.js?build=1.3.9',{cache:'no-store',signal:abort.signal})
    if(!response.ok)throw Error()
    const src=await response.text()
-   if(!src.slice(0,200).includes('手机 1.3.7')||!src.includes('async function nativeHome(')||!src.trimEnd().endsWith('Script.complete()'))throw Error()
+   if(!src.slice(0,200).includes('手机 1.3.9')||!src.includes('async function nativeHome(')||!src.trimEnd().endsWith('Script.complete()'))throw Error()
    code=src
    if(navigator.share&&navigator.canShare){
     try{
@@ -22,7 +22,7 @@
       save.onclick=async()=>{
        try{
         await navigator.share({files})
-        status.textContent='请确认已替换原文件，再打开 TimeGod 核对 1.3.7。'
+        status.textContent='请确认已替换原文件，再打开 TimeGod 核对 1.3.9。'
        }catch(error){
         if(error.name==='AbortError')return
         save.hidden=true
@@ -32,11 +32,11 @@
      }
     }catch{}
    }
-   notice.textContent='已载入 1.3.7，点上方按钮复制。'
+   notice.textContent='已载入 1.3.9，点上方按钮复制。'
    button.textContent='复制新版脚本'
   }catch{
    status.textContent='请先检查电脑连接。'
-   notice.textContent='没有读到完整的 1.3.7 脚本，请检查电脑连接后重试。'
+   notice.textContent='没有读到完整的 1.3.9 脚本，请检查电脑连接后重试。'
    button.textContent='重新读取'
   }finally{clearTimeout(timer);button.disabled=false}
  }
@@ -44,7 +44,7 @@
   if(!code)return prepare()
   try{
    await navigator.clipboard.writeText(code)
-   button.textContent='✓ 已复制 1.3.7'
+   button.textContent='✓ 已复制 1.3.9'
    button.classList.add('done')
    box.hidden=true
    notice.textContent='已复制，点下方「打开原 TimeGod 编辑器」。'

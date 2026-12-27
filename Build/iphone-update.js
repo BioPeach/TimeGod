@@ -20,7 +20,8 @@ function checkPhoneRelease(source,version){
 async function loadRelease(auth,version){
  // This public static file carries no credentials. Never run the download
  // here. The installed release key authenticates its complete contents.
- const req=new Request('https://'+auth.host+'/TimeGod.js?build='+encodeURIComponent(version))
+ const host=await selectHost(auth)
+ const req=new Request('https://'+host+'/TimeGod.js?build='+encodeURIComponent(version))
  req.onRedirect=()=>null
  req.allowInsecureRequest=true
  req.timeoutInterval=30
@@ -53,7 +54,7 @@ async function ownScript(){
 }
 function ensureReady(c,auth){
  const latest=read('cache')
- if(!latest||latest.server!==auth.server||c.server!==auth.server||current()?.device!==auth.device||
+ if(!latest||latest.server!==auth.server||c.server!==auth.server||!sameDevice(current(),auth)||
     latest.stampId!==c.stampId)throw Error('配对或手机数据已变化，请重新打开 TimeGod 后再更新。')
  if(latest.pending.length||latest.conflicts.length)throw Error('请先处理冲突并点「立即同步」，待同步为 0 后再更新。')
 }
@@ -123,7 +124,8 @@ async function phoneUpgrade(c,fromBanner){
  }
  ensureReady(c,auth)
  const target=await ownScript()
- const source=await loadRelease(auth,version)
+ ensureReady(c,auth)
+ const source=await loadRelease(current(),version)
  ensureReady(c,auth)
  await replacePhoneScript(target,source)
  await explain('已安装 TimeGod '+version,'请重新点开 TimeGod，使用新版。配对、记录和桌面小组件已保留。')

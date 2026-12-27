@@ -224,10 +224,14 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .colorKey{display:flex;align-items:center;flex-wrap:wrap;gap:10px 22px;margin-top:15px;justify-content:center}
 .colorKey span{display:inline-flex;align-items:center;gap:6px;color:var(--sub);font-size:.92rem}
 .stackGraph,.curve{margin:38px 4px 40px;display:flex;align-items:stretch;position:relative;background:repeating-linear-gradient(to top,var(--line) 0 1px,transparent 1px 25%);height:185px}
-.curve{height:145px;margin-bottom:30px}
+.plotViewport,.timeViewport{min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;font-variant-numeric:tabular-nums}
+.curve{height:145px;margin:23px 4px 39px;min-width:calc(var(--n)*31px)}
 .curve svg,.curve>div{position:absolute;width:100%;height:100%;inset:0}
 .curve>div{display:flex}
-.curve button{align-items:flex-end;font-size:.82rem;color:var(--sub);flex:1;padding:0;min-width:0;height:calc(100% + 24px)}
+.curve button{position:relative;font-size:.82rem;color:var(--sub);flex:1;padding:0;min-width:0;height:100%}
+.curve button:active,.sanPoint:active{transform:none}
+.curve button i{position:absolute;left:50%;width:9px;height:9px;transform:translate(-50%,-50%);background:#e3862c;border-radius:50%;box-shadow:0 0 0 1.5px var(--bg)}
+.curve button small{position:absolute;top:calc(100% + 15px);left:50%;transform:translateX(-50%);font-size:inherit}
 .curve button:hover,.barPick:hover{background:color-mix(in srgb,var(--sub) 8%,transparent)}
 .topTick{position:absolute;top:-24px;right:0;color:var(--sub);font-size:.82rem}
 .stackGraph .barPick{flex:1;min-width:0;position:relative;display:flex;flex-direction:column-reverse;gap:0;padding:0;align-items:center;justify-content:flex-start;border-radius:4px}
@@ -460,10 +464,14 @@ body:has(.taskGhost),body:has(.taskGhost) .taskGrip{cursor:grabbing;user-select:
 .moodGrid small{font-size:min(11px,.8rem)}
 .sanTrend{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:13px 0 16px;--graph-h:127px;--scale-h:28px}
 .sanTrend svg{position:absolute;left:0;top:var(--scale-h);height:var(--graph-h);width:100%;pointer-events:none;overflow:visible}
-.sanTrend button{border-radius:8px;min-width:0;padding:0;display:grid;grid-template-rows:var(--scale-h) var(--graph-h) var(--scale-h);gap:0;align-items:center;justify-content:normal}
+.sanTrend button{border-radius:8px;min-width:0;padding:0;display:grid;grid-template-rows:var(--scale-h) var(--graph-h) 42px;gap:0;align-items:center;justify-content:normal}
 .sanTrend b,.sanTrend small{font-size:clamp(10px,.85rem,14px);min-width:0;font-variant-numeric:tabular-nums}
-.sanTrend button>span{display:block;position:relative;height:100%}
+.sanTrend button>span{display:block;position:relative;height:100%;grid-row:2}
+.sanTrend small{grid-row:3;align-self:end;padding-bottom:3px}
 .sanTrend button i{position:absolute;left:50%;transform:translate(-50%,-50%);width:13px;height:13px;border-radius:50%;background:var(--mood);box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--line)}
+.sanTrend>svg{z-index:1}
+.sanTrend button i{z-index:2}
+.sanTrend button:active{transform:none}
 .sanTrend button.selected{background:var(--wash);color:var(--strong)}
 #catRows .catrow{grid-template-columns:42px minmax(0,1fr) 90px 95px 70px;gap:10px}
 #catRows .catrow>*{min-width:0}
@@ -505,7 +513,7 @@ body:has(.taskGhost),body:has(.taskGhost) .taskGrip{cursor:grabbing;user-select:
 .sanFacts>div{display:grid;gap:5px;text-align:center}
 .sanFacts b{font-size:1.23rem;font-weight:620;white-space:nowrap}
 .sanGraph{padding:0 0 3px;font-variant-numeric:tabular-nums}
-.sanPlane{height:145px;position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));margin:53px 5px 55px 44px}
+.sanPlane{height:145px;position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));margin:50px 5px 73px 44px}
 .sanTick{position:absolute;left:0;right:0;height:0;border-top:1px dashed var(--line);pointer-events:none}
 .sanTick span{position:absolute;right:calc(100% + 7px);color:var(--sub);font-size:11px;transform:translateY(-50%)}
 .sanPlane>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
@@ -513,23 +521,19 @@ body:has(.taskGhost),body:has(.taskGhost) .taskGrip{cursor:grabbing;user-select:
 .sanPlane .sanPoint:disabled{opacity:1}
 .sanPoint:not(:disabled):hover,.sanPoint[aria-pressed=true]{background:color-mix(in srgb,var(--violet) 8%,transparent)}
 .sanPoint[aria-pressed=true] .moodFace{outline:2px solid var(--violet);outline-offset:2px}
-.sanPoint[aria-pressed=true] small,.sanPoint[aria-pressed=true] .pointMark b{color:var(--strong)}
-.sanPoint>small{position:absolute;top:calc(100% + 21px);left:50%;transform:translateX(-50%);font-size:12px}
+.sanPoint[aria-pressed=true] small,.sanPoint[aria-pressed=true] .sanNumber{color:var(--strong)}
+.sanPoint>small{position:absolute;top:calc(100% + 44px);left:50%;transform:translateX(-50%);font-size:12px}
 .pointMark{position:absolute;display:flex;left:50%;transform:translate(-50%,-50%);align-items:center;justify-content:center}
 .pointMark .moodFace{width:28px;box-shadow:0 0 0 2px var(--bg),0 3px 8px #25224724}
-.pointMark b{position:absolute;bottom:calc(100% + 4px);font-size:13px;font-weight:620;padding:0 2px;background:var(--bg);border-radius:3px}
+.sanNumber,.sanTrend b{visibility:hidden;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;line-height:1.2;font-weight:620;white-space:nowrap;pointer-events:none;z-index:3}
+.sanNumber{font-size:13px}
+@container (max-width:400px){.sanTrend b,.sanTrend small{font-size:10px}}
 .sanReadout{padding:8px 12px;border-radius:11px;background:var(--wash);margin-bottom:9px}
 .sanReadout b{font-weight:550;font-size:.94rem;line-height:1.55;overflow-wrap:anywhere}
 .sanReadout .moodFace{width:29px}
 .graph-month .pointMark .moodFace{width:clamp(16px,2.4cqw,23px)}
-.graph-month .pointMark b{font-size:11px}
-@container (max-width:930px){
- .graph-month .pointMark b{display:none}
-}
+.graph-month .sanNumber{font-size:clamp(9px,1cqw,11px)}
 @container (max-width:735px){
- .graph-month .pointMark .moodFace{width:10px}
- .graph-month .pointMark svg{display:none}
- .graph-month .sanPoint:not(.major)>small{display:none}
  .sanFacts{width:40%}
 }
 @container (max-width:600px){
@@ -544,12 +548,10 @@ body:has(.taskGhost),body:has(.taskGhost) .taskGrip{cursor:grabbing;user-select:
  .sanReadout b{font-size:12px}.sanReadout .moodFace{width:25px}
  .sanReadout button{font-size:12px;gap:3px;padding:4px}
  .pointMark .moodFace{width:22px}
- .pointMark b,.sanPoint>small{font-size:10px}
+ .sanNumber,.sanPoint>small{font-size:10px}
  .graph-year .pointMark .moodFace{width:18px}
- .graph-year .pointMark b{display:none}
- .graph-month .pointMark .moodFace{width:7px;box-shadow:0 0 0 1px var(--bg)}
+ .graph-month .pointMark .moodFace{width:17px}
  .graph-month .sanPoint[aria-pressed=true] .moodFace{outline-offset:1px}
- .graph-year .sanPoint:nth-of-type(even)>small{display:none}
 }
 .moveTimes{display:grid;gap:11px}
 .moveTimes h3{overflow-wrap:anywhere}

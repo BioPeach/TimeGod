@@ -21,40 +21,120 @@ const port=Number(process.env.TG_PORT||17895),local='127.0.0.1:'+port
 const token=()=>randomBytes(32).toString('base64url')
 const hash=s=>createHash('sha256').update(s).digest('hex')
 const desktop=token(),ticketPath=path.join(dir,'launch.key')
-let ticket=token(),pair=null,mobileServer=null,connected='',certHash='',updateBusy=false,mobileError=''
+let ticket=token(),pair=null,updateBusy=false,mobileError='',mobileMode='auto',mobileAddresses=[]
+const mobileServers=new Map()
+const mobileHosts=()=>mobileAddresses.map(a=>a+':'+(port+1))
 function rotate(){ticket=token();fs.writeFileSync(ticketPath,ticket)}
-function addresses(){
- if(process.env.TG_TEST==='loopback')return ['127.0.0.1']
- return Object.values(os.networkInterfaces()).flat().filter(x=>x.family==='IPv4'&&!x.internal&&/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(x.address)).map(x=>x.address)
+// Keep manual private addresses available, but never infer a trusted VPN
+// from a CGNAT prefix alone, or enable every virtual machine interface.
+function mobileNetworks(){
+ if(process.env.TG_TEST==='loopback')return [{name:'WLAN',kind:'lan',address:'127.0.0.1'},{name:'Tailscale',kind:'tail',address:'127.0.0.2'}]
+ const out=[]
+ for(const [name,entries] of Object.entries(os.networkInterfaces())){
+  for(const {address,family,internal} of entries){
+   if(family!=='IPv4'||internal||out.some(x=>x.address===address))continue
+   const lan=/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(address)
+   const tail=/^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(address)
+   if(!lan&&!tail)continue
+   const physical=/^(WLAN|Wi-?Fi|Ethernet|Wireless Network Connection|无线网络连接|无线局域网|以太网|本地连接|en\d+|eth\d+|wlan\d+)( \d+)?$/i.test(name)
+   const kind=lan&&physical?'lan':tail&&/^Tailscale( \d+)?$/i.test(name)?'tail':''
+   out.push({name,address,kind})
+  }
+ }
+ return out
+}
+function automaticNetworks(nets,prefs,preferred){
+ return ['lan','tail'].map(kind=>{
+  const choices=nets.filter(n=>n.kind===kind&&(!prefs[kind]||n.name===prefs[kind]))
+  return choices.find(n=>n.address===preferred)||choices[0]
+ }).filter(Boolean)
 }
 function info(){
- const m=get('model')||{}
- return {version,path:base,data:dir,exe:path.join(base,'runtime','node.exe'),bridge:path.join(base,'assistant.mjs'),sync:syncInfo(),model:{url:m.url,model:m.model,key:!!m.key},addresses:addresses(),mobile:connected,certHash,mobileError,paired:get('phones',[]).length,api:get('api',[]).map(({id,name})=>({id,name})),mcp:get('mcp',false),updates:get('updates',{on:true,address:''}),url:'http://'+local+'/api/v1/'}
+ const m=get('model')||{},nets=mobileNetworks(),mobile=mobileAddresses[0]||''
+ const autoAddresses=automaticNetworks(nets,get('mobileRoute')||{},mobile).map(n=>n.address)
+ return {version,path:base,data:dir,exe:path.join(base,'runtime','node.exe'),bridge:path.join(base,'assistant.mjs'),sync:syncInfo(),model:{url:m.url,model:m.model,key:!!m.key},
+  addresses:nets.map(n=>n.address),autoAddresses,mobile,mobileMode,mobileAddresses,certHash:mobileServers.get(mobile)?.certHash||'',mobileError,paired:get('phones',[]).length,
+  api:get('api',[]).map(({id,name})=>({id,name})),mcp:get('mcp',false),updates:get('updates',{on:true,address:''}),url:'http://'+local+'/api/v1/'}
 }
 function notify(msg){process.stdout.write(JSON.stringify(msg)+'\n')}
-function shutMobile(){
- if(mobileServer){mobileServer.close();mobileServer.closeAllConnections()}
- mobileServer=null;pair=null;connected='';certHash='';mobileError=''
+function stopMobile(address){
+ const {server}=mobileServers.get(address)
+ mobileServers.delete(address)
+ server.close()
+ server.closeAllConnections()
 }
-async function openMobile(address){
- need(addresses().includes(address),'请连接可信任的局域网并选择本机地址')
- if(connected===address)return
- shutMobile()
+async function listenMobile(address){
+ const existing=mobileServers.get(address)
+ if(existing?.server.listening&&existing.expires>Date.now())return
+ if(existing)stopMobile(address)
  const output=path.join(dir,'tls-'+address)
- if(!fs.existsSync(output+'.pfx')){
+ if(!fs.existsSync(output+'.pfx')||!fs.existsSync(output+'.cer')||Date.parse(new X509Certificate(fs.readFileSync(output+'.cer')).validTo)<=Date.now()){
   const child=spawnSync(path.join(base,'掌控时间的神.exe'),['--cert',address,output],{windowsHide:true,timeout:18000})
   need(child.status===0,'无法生成本机 HTTPS 证书，请检查 Windows 运行环境')
  }
  const cert=new X509Certificate(fs.readFileSync(output+'.cer'))
- if(Date.parse(cert.validTo)<=Date.now()){
-  const child=spawnSync(path.join(base,'掌控时间的神.exe'),['--cert',address,output],{windowsHide:true,timeout:18000})
-  need(child.status===0,'请重新生成 HTTPS 证书')
- }
- certHash=new X509Certificate(fs.readFileSync(output+'.cer')).fingerprint256
  const server=https.createServer({pfx:fs.readFileSync(output+'.pfx'),minVersion:'TLSv1.2'},handler(true,address+':'+(port+1)))
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port+1,address,resolve)})
- connected=address;mobileServer=server
- set('mobile',address)
+ mobileServers.set(address,{server,certHash:cert.fingerprint256,expires:Date.parse(cert.validTo)})
+}
+// Serialize open, renew and revoke. An old listen callback must not bring an
+// endpoint back after the desktop has closed mobile access.
+let mobileWork=Promise.resolve()
+function mobileAction(fn){
+ const pending=mobileWork.then(fn)
+ mobileWork=pending.catch(()=>{})
+ return pending
+}
+async function openMobile(requested,refresh=false){
+ const prior=get('mobile',''),saved=get('mobileRoute')
+ if(refresh&&!prior)return
+ const nets=mobileNetworks()
+ // Old versions persisted just an IP. Upgrade active paired installations
+ // only when that IP belongs to a recognised adapter. Explicit choices stick.
+ const migrate=!saved&&get('phones',[]).length&&nets.some(n=>n.address===prior&&n.kind)
+ const mode=refresh?(saved?.mode||(migrate?'auto':prior)):requested
+ const prefs=mode==='auto'&&saved?.mode==='auto'?{...saved}:{mode}
+ const wanted=mode==='auto'?automaticNetworks(nets,prefs,prior):nets.filter(n=>n.address===mode)
+ const active=[],errors=[]
+ for(const {address,name,kind} of wanted){
+  try{
+   await listenMobile(address)
+   active.push(address)
+   if(mode==='auto')prefs[kind]=name
+  }catch{errors.push(address+' 暂时无法连接，请检查网络、证书或端口占用。')}
+ }
+ const error=wanted.length?errors.join(' '):'未找到可用的私网地址，请连接可信的局域网或 Tailscale。'
+ if(!refresh)need(active.length,error)
+ if(mobileMode!==mode||!active.length)pair=null
+ for(const address of mobileServers.keys())if(!active.includes(address))stopMobile(address)
+ mobileMode=mode;mobileAddresses=active;mobileError=error
+ if(active.length){
+  if(JSON.stringify(prefs)!==JSON.stringify(saved))set('mobileRoute',prefs)
+  // Retain a usable primary IP for older desktop versions.
+  if(prior!==active[0])set('mobile',active[0])
+ }
+}
+async function mobileCommand(op,address){
+ if(op==='phoneOff'){
+  for(const code of offers.keys())forgetWidget(code)
+  for(const ip of mobileServers.keys())stopMobile(ip)
+  pair=null;mobileAddresses=[];mobileMode='auto';mobileError=''
+  set('phones',[]);set('mobile','');set('mobileRoute',null)
+  return info()
+ }
+ await openMobile(address)
+ if(op==='mobileMode')return info()
+ const hosts=mobileHosts()
+ const endpoints=hosts.map((host,i)=>({
+  url:'https://'+host+'/'+(op==='installer'?'iphone.html':''),
+  certHash:mobileServers.get(mobileAddresses[i]).certHash
+ }))
+ const result=address==='auto'?{...endpoints[0],endpoints}:endpoints[0]
+ if(op==='installer')return result
+ serverId()
+ pair={code:String(randomInt(10000000,100000000)),ios:token(),expires:Date.now()+300000,remaining:6}
+ const ios='scriptable:///run/TimeGod?host='+hosts[0]+'&ticket='+pair.ios+(hosts[1]?'&alt='+hosts[1]:'')
+ return {...result,ios,code:pair.code}
 }
 async function checkUpdate(x){
  need(!updateBusy,'正在检查版本')
@@ -81,7 +161,7 @@ function forgetWidget(code){
 }
 function offerWidget(v,sender){
  const recipients=get('phones',[]).filter(k=>k.startsWith('ios-'))
- need(connected&&recipients.length,'请先在「手机与同步」中配对 iPhone 的 TimeGod。')
+ need(mobileAddresses.length&&recipients.length,'请先在「手机与同步」中配对 iPhone 的 TimeGod。')
  const packet=widgetPacket(v)
  for(const [k,p] of offers)if(p.sender===sender)forgetWidget(k)
  let code
@@ -125,13 +205,7 @@ function desktopCommands(op,v){
   return {secret}
  }
  if(op==='apiDel'){set('api',get('api',[]).filter(k=>k.id!==v.id));return info()}
- if(op==='phoneOff'){for(const code of offers.keys())forgetWidget(code);shutMobile();set('phones',[]);set('mobile','');return info()}
- if(op==='installer')return openMobile(v.address).then(()=>({url:'https://'+connected+':'+(port+1)+'/iphone.html',certHash}))
- if(op==='pair')return openMobile(v.address).then(()=>{
-  pair={code:String(randomInt(10000000,100000000)),ios:token(),expires:Date.now()+300000,remaining:6}
-  const host=connected+':'+(port+1)
-  return {url:'https://'+host+'/',ios:'scriptable:///run/TimeGod?host='+host+'&ticket='+pair.ios,code:pair.code,certHash}
- })
+ if(['phoneOff','mobileMode','installer','pair'].includes(op))return mobileAction(()=>mobileCommand(op,v.address))
  throw Error('操作无效')
 }
 async function jsonBody(req){
@@ -219,7 +293,7 @@ function handler(phone,host){
    const key=(req.headers.authorization||'').replace(/^Bearer /,'')
    if(phone&&route==='/pocket-box'){
     const envelope=await jsonBody(req)
-    return send(iosMessage(envelope,pair,()=>{pair=null},mobileOp))
+    return send(iosMessage(envelope,pair,()=>{pair=null},mobileOp,mobileHosts(),mobileMode==='auto'))
    }
    if(!phone&&route==='/desktop'&&key===ticket){rotate();return send({key:desktop})}
    if(phone&&route==='/pair'){
@@ -281,6 +355,11 @@ server.listen(port,'127.0.0.1',async()=>{
  }
  const checkFocus=()=>{try{if(finishDue())notify({type:'focused'})}catch(e){process.stderr.write('专注保存失败 '+e.message+'\n')}}
  checkFocus();setInterval(checkFocus,1000).unref()
+ const renewMobile=()=>mobileAction(()=>openMobile(null,true)).catch(()=>{mobileError='无法刷新手机连接，请检查私网设置。'})
+ if(!process.env.TG_TEST||process.env.TG_TEST==='loopback'){
+  await renewMobile()
+  setInterval(renewMobile,15000).unref()
+ }
  rotate();notify({type:'ready'})
  if(process.env.TG_TEST)return
  holidayData()
@@ -300,7 +379,6 @@ server.listen(port,'127.0.0.1',async()=>{
  schedule();setInterval(schedule,15000).unref()
  const update=()=>{if(get('updates',{on:true}).on)checkUpdate().catch(()=>{})}
  setInterval(update,21600000).unref();setTimeout(update,4000).unref()
- if(get('mobile'))try{await openMobile(get('mobile'))}catch(e){mobileError=e.message}
 })
 if(process.argv.includes('--tray')){
  process.stdin.resume()

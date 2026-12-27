@@ -6,14 +6,14 @@ import {planBatch,extractChat,prepareChat,bindHabits} from './conversation.mjs'
 import {setupFeeling} from './forms.mjs'
 import {today,stamp,shift,short,monday,weekday,pad,hm,len,mday,days,week,range,moveMonth,plus,diff,spanEvent,summary,san,sanSeries,sanOverview,joyDelta,joys,occasions,alerts,defaults,dur,validDay,reminderCalendar} from './core.mjs'
 import {$,$$,esc,ic,btn,icon,dot,check,field,select,segment,duo,area,titles,inputs,valueOf,parse} from './forms.mjs'
-import {plots,ring,hoursTable,stacked} from './charts.mjs'
+import {plots,ring,hoursTable,stacked,layoutPlotLabels} from './charts.mjs'
 import {Phone} from './phone.mjs'
 import {openStudio} from './widget-studio.mjs'
 import {holiday,installNotices,sources} from './holidays.mjs'
 import {coverEditor,dateCard} from './cover-ui.mjs'
 import {coverName} from './covers.mjs'
 import {mergeWidget,desktopSlots} from './pocket.mjs'
-import {mobilePanel,widgetPanel,widgetValues,showWidgets,conflictContents,pairContent,estimates,installLinks,updateStatus} from './pocket-ui.mjs'
+import {mobilePanel,widgetPanel,widgetValues,showWidgets,conflictContents,desktopPhonePanel,pairContent,estimates,installLinks,updateStatus} from './pocket-ui.mjs'
 const sheet=$('#sheet'),overlay=$('#overlay'),sidebar=$('#sidebar'),topbar=$('#top'),body=$('#body')
 const mobile=()=>matchMedia('(max-width:760px)').matches
 const phone=!!globalThis.tgIOS||location.protocol==='https:'
@@ -239,6 +239,7 @@ function side(){
  if(phone)updateStatus(handset)
 }
 const navArrows=()=>`<div class="navarrows">${icon('step','chevron-left','上一段','-1')+btn('today','今天','','outline')+icon('step','chevron-right','下一段','1')}</div>`
+const plotObserver=new ResizeObserver(entries=>entries.forEach(({target})=>layoutPlotLabels(target)))
 let coachDay=''
 function render(keep=false,top=null){
  if(!s)return
@@ -248,7 +249,7 @@ function render(keep=false,top=null){
  const remember=keep&&['logs','focus','review','tasks','san'].includes(section)
  const detailID=el=>el.dataset.group||[el.className,el.querySelector('summary b')?.textContent||el.querySelector('summary')?.textContent].join('|')
  if(remember)for(const el of $$('details',body))opened.set(detailID(el),el.open)
- titleObserver.disconnect();fitObserver?.disconnect();fitObserver=null;cancelAnimationFrame(fitTick)
+ plotObserver.disconnect();titleObserver.disconnect();fitObserver?.disconnect();fitObserver=null;cancelAnimationFrame(fitTick)
  if(cal){cal.destroy();cal=null}
  side()
  const f=fitnessReminder(s.rows,s.config)
@@ -274,6 +275,7 @@ function render(keep=false,top=null){
   if(allDays&&!$('details:not([open])',allDays.closest('section')))allDays.textContent='全部收起'
   const mark=$('.sanPoint[aria-pressed=true]',body)
   if(mark)inspectSanPoint(mark)
+  for(const chart of $$('.plotViewport',body))plotObserver.observe(chart)
   if(keep)$('.scroll').scrollTop=scroll
  }
 }
@@ -858,13 +860,13 @@ function sanReview(o,a,b){
   const detail=label+(m?'　'+value+' 分 · '+m.name+(annual?' · '+used+' 天':''):'　暂无分数')
   const major=i===0||i===points.length-1||(i+1)%5===0&&i+2<points.length
   return `<button type="button" class="sanPoint ${major?'major':''}" data-act="sanPoint" data-id="${day}" data-caption="${detail}" aria-label="${detail}" title="${detail}" aria-pressed="${i===last}" ${m?'':'disabled'}>
-  ${m?`<span class="pointMark" style="top:${pos(value)}%;${moodStyle(m)}">${moodFace(m)}<b>${value}</b></span>`:''}
+  ${m?`<b class="sanNumber">${value}</b><span class="pointMark" style="top:${pos(value)}%;${moodStyle(m)}">${moodFace(m)}</span>`:''}
   <small>${time}</small></button>`
  }).join('')
  return frame(title,headline+`<div class="sanGraph graph-${period}" role="group" aria-label="每${scale} SAN 折线图">
- <div class="sanPlane" style="--n:${points.length}">${ticks}
+ <div class="plotViewport"><div class="sanPlane" style="--n:${points.length}">${ticks}
  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" stroke="var(--violet)" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
- ${markers}</div>
+ ${markers}</div></div>
  <div class="sanReadout" aria-live="polite"></div>
  <small>${annual?'折线按月显示日均分，全年日均分按天计算。':'折线显示每日分数。'}空白日不计入均值。点选数据可查看详情。</small>
  </div>`,action,'sanReview')
@@ -910,11 +912,11 @@ function sanTrend(points){
  const y=v=>92-84*(v-lo)/(hi-lo),x=i=>50+100*i
  const grid=[0,100].map(n=>`<line x1="0" x2="700" y1="${y(n)}" y2="${y(n)}" stroke="currentColor" opacity=".2" stroke-dasharray="${n?'5 5':'0'}"/>`).join('')
  const path=points.map(({value:v},i)=>v==null?'':(points[i-1]?.value!=null?'L':'M')+x(i)+' '+y(v)).join(' ')
- return `<div class="sanTrend"><svg viewBox="0 0 700 100" preserveAspectRatio="none" aria-hidden="true">${grid}<path d="${path}" fill="none" stroke="var(--violet)" stroke-linejoin="round" stroke-width="2.4" vector-effect="non-scaling-stroke"/></svg>${points.map(({day,value,causes})=>{
+ return `<div class="plotViewport"><div class="sanTrend"><svg viewBox="0 0 700 100" preserveAspectRatio="none" aria-hidden="true">${grid}<path d="${path}" fill="none" stroke="var(--violet)" stroke-linejoin="round" stroke-width="2.4" vector-effect="non-scaling-stroke"/></svg>${points.map(({day,value,causes})=>{
   const m=sanMood(value??0)
   const hint=causes.map(x=>x.reason+' '+(x.delta>0?'+':'')+x.delta).join(' · ')
-  return `<button data-act="pick" data-id="${day}" class="${day===d?'selected':''}" title="${day}　${hint||'暂无加减分'}"><b>${value??'–'}</b><span>${value!=null?`<i style="top:${y(value)}%;${moodStyle(m)}"></i>`:''}</span><small>${short(day)}</small></button>`
- }).join('')}</div>`
+  return `<button data-act="pick" data-id="${day}" class="${day===d?'selected':''}" title="${day}　${value??'暂无分数'}　${hint||'暂无加减分'}"><span>${value!=null?`<i style="top:${y(value)}%;${moodStyle(m)}"></i><b>${value}</b>`:''}</span><small>${short(day)}</small></button>`
+ }).join('')}</div></div>`
 }
 function sanView(){
  const a=san(s.rows,s.config,d),m=sanMood(a.value),series=sanSeries(s.rows,s.config,shift(d,-6))
@@ -1050,14 +1052,7 @@ function settingsView(){
  if(setting==='widgets')return bar+widgetPanel(info.widgets,san(s.rows,s.config,today()).value,s.rows)
  if(setting==='sync'){
   const w=info.sync
-  return bar+frame('连接 iPhone',`<div class="stack"><p>电脑保留全部记录。手机默认保留近 14 天记录、未来的提醒，以及生日与纪念日（含封面），断网可以继续记。两端在同一局域网打开时自动同步，有冲突在手机上逐条选。</p>
-  <details><summary>首次安装和添加小组件</summary><p>① 在 iPhone 安装 Scriptable，扫「Safari 安装」码，核对电脑地址和证书。展开安装说明，复制脚本。</p><p>② 打开 Scriptable，点 ＋，粘贴并命名为 TimeGod。切到「iPhone 配对」，用相机扫码，允许本地网络及通知。</p><p>③ 长按主屏幕，添加 Scriptable 组件后编辑并选择 TimeGod。同尺寸也能显示不同内容，在每块组件的 Parameter 分别填 cat（猫神）、days（倒计时）等。</p><p>只用 Safari 也可添加到主屏幕，关闭网页后没有定时通知。使用同一个入口，切换前请先同步。</p></details>
-  <p>跨网络时，电脑和手机都要安装并登录 Tailscale，加入同一私网。确认设备列表有两台设备，再重新进入本页，选择电脑的 100. 开头地址。</p>
-  ${info.mobile?tag(esc(info.mobile)+' · 已配对 '+info.paired+' 台'):tag('未开放手机访问')}
-  ${info.mobileError?'<small class="danger">'+esc(info.mobileError)+'</small>':''}
-  ${info.addresses.length?select('address','选择电脑的私网地址',info.mobile,Object.fromEntries(info.addresses.map(a=>[a,a]))):'<small>未发现本机私网 IPv4 地址。请先连接局域网或 Tailscale，再重新进入本页。</small>'}
-  <small>开启后只监听所选 IP 的 HTTPS 端口。仅在可信网络允许专用网络防火墙提示，勿做公网映射。首次访问须核实本机证书。</small>
-  <div class="flex wrap">${info.addresses.length?btn('pair','Safari 安装','qr-code','outline','web')+btn('pair','iPhone 配对','smartphone','primary','ios')+btn('installer','更新手机脚本','download','outline'):''}${info.mobile||info.paired||info.mobileError?btn('phoneOff','关闭并撤销所有配对','','danger'):''}</div></div>`)
+  return bar+frame('连接 iPhone',desktopPhonePanel(info))
   +frame('手机存储估算',estimates(info.estimate)+'<p>每台手机在自己的「设置与连接」里调整天数，互不影响。</p>')
   +frame('多台电脑 · 加密 WebDAV',`<form id="webdav" class="stack"><p>使用已有的 HTTPS 文件夹。用独立口令加密正式记录及分类，本机密钥不参与。新设备填写同一组信息。请妥善保管口令。</p>
   ${field('url','专用目录地址',w.url,'url','placeholder="https://…/TimeGod/" required')+field('user','用户名',w.user,'text','autocomplete="off" required')+duo(field('password','应用专用密码','','password','required autocomplete="new-password"'),field('pass','独立同步口令（至少 10 位）','','password','required minlength="10" autocomplete="new-password"'))}
@@ -1081,7 +1076,7 @@ function settingsView(){
  ${btn('setFeed','填入 GitHub 发布地址','download','link')+field('address','更新包 HTTPS 直链（可选）',info.updates.address,'url')}
  <small>留空只读取程序目录的 Updates/TimeGod-v2.tgu。关闭自动更新后，手动检查仅提示版本，不会安排安装。节假日核对独立进行。</small>
  <div class="flex wrap">${btn('saveUpdate','保存更新设置','check','primary')+btn('update','保存并立即检查','refresh-cw','outline')}</div><small>${esc(info.updates.message||'')}</small></div>`)
- +frame('iPhone 脚本更新',`<div class="stack"><p>TimeGod 1.3.6 起，电脑升级后在手机清单顶部点「一键更新」。也可点「版本与更新」手动检查。</p>
+ +frame('iPhone 脚本更新',`<div class="stack"><p>TimeGod 1.3.6 起，在手机清单顶部点「一键更新」，也可点「版本与更新」手动检查。首次升级请保持原地址可用，更新后重新打开并同步一次。</p>
  <small>首次启用或恢复时，请先同步，再用 iPhone 相机扫码。若 iCloud 云盘的 Scriptable 文件夹已有 TimeGod.js，下载并替换原文件。本机脚本按页面提示替换一次，无需重新配对。</small>
  <div>${info.mobile?btn('installer','更新手机脚本','qr-code','primary'):btn('setting','前往手机与同步','smartphone','outline','sync')}</div>
  <small>手机更新会核对发布签名并保留一份旧版备份。桌面两块小号的 Parameter 仍分别填 cat（猫神）和 days（倒计时）。</small></div>`)
@@ -1598,31 +1593,45 @@ async function dispatch(a,id='',el){
    await handset.clear();storage.removeItem('access');key='';gate()
   })
  }
- if(a==='installer'){
-  const {url,certHash}=await api('installer',{address:setting==='local'?info.mobile:named('address').value})
-  modal('更新手机脚本',`<div class="stack"><div class="qr"></div><p>首次启用时用 iPhone 相机扫码。已有 iCloud 脚本可直接替换原文件，本机脚本请按页面提示操作。以后在手机清单里点「一键更新」。</p><code>${esc(url)}</code><small>此码只打开脚本更新页，无需输入配对码。</small><details><summary>电脑证书 SHA-256</summary><code>${esc(certHash)}</code></details></div>`,btn('paired','完成','','primary'))
-  const qr=qrcode(0,'M');qr.addData(url);qr.make();$('.qr').innerHTML=qr.createSvgTag(6,24)
-  return
+ if(a==='mobileMode'){
+  const route=await api('mobileMode',{address:named('mobileRoute').value})
+  Object.assign(info,route)
+  $('#phoneConnection').outerHTML=desktopPhonePanel(info)
+  return msg(info.mobileMode==='auto'?'已启用自动连接':'已切换为单路连接')
  }
- if(a==='pair'||a==='qrMode'){
-  // Safari pairing and the Scriptable ticket are both single-use.
-  // Switching after a long installation must issue a new ticket.
-  const qrOffer=await api('pair',{address:named('address').value})
-  clearInterval(qrTimer)
-  const ios=id==='ios'||id==='landing'
-  const fallback=ios?btn('qrMode',id==='landing'?'改用直接扫码':'相机无法识别？改用网页中转','','link',id==='landing'?'ios':'landing'):''
-  modal('扫码安装与同步',pairContent(qrOffer,ios),fallback+btn('qrMode','换新码','refresh-cw','outline',id)+btn('paired','完成','','primary'))
-  const url=id==='landing'?qrOffer.url+'#ios='+new URL(qrOffer.ios).searchParams.get('ticket'):ios?qrOffer.ios:qrOffer.url+'#sync'
-  const qr=qrcode(0,'M');qr.addData(url);qr.make();$('.qr').innerHTML=qr.createSvgTag(6,24)
+ if(a==='installer'||a==='pair'||a==='qrMode'){
+  const install=a==='installer',mode=install?'installer':id
   const deadline=Date.now()+300000
+  // A mode change issues a new ticket. Switching web routes keeps the same
+  // ticket and deadline, with the certificate belonging to the selected IP.
+  clearInterval(qrTimer)
+  if(a==='qrMode'){
+   $('.qr',sheet)?.replaceChildren()
+   $('#pairCode',sheet)?.replaceChildren()
+   $('#pairTime',sheet)?.replaceChildren('旧码已隐藏，请使用新码。')
+   for(const button of $$('[data-route]',sheet))button.disabled=true
+  }
+  const offer=await api(install?'installer':'pair',{address:info.mobileMode||info.mobile||'auto'})
   const countdown=()=>{
-   const el=$('#pairTime')
-   if(!el||!sheet.open){clearInterval(qrTimer);return}
+   const el=$('#pairTime',sheet)
+   if(!el||!sheet.open){clearInterval(qrTimer);return false}
    const left=Math.max(0,Math.ceil((deadline-Date.now())/1000))
    el.textContent=left?'限用一次 · 最长剩余 '+pad(Math.floor(left/60))+':'+pad(left%60):'已过期，请点「换新码」'
-   if(!left){clearInterval(qrTimer);$('.qr').replaceChildren();if($('center h1',sheet))$('center h1',sheet).textContent='已过期'}
+   if(!left){
+    clearInterval(qrTimer);$('.qr',sheet).replaceChildren();$('#pairCode',sheet)?.replaceChildren()
+    for(const button of $$('[data-route]',sheet))button.disabled=true
+   }
+   return left>0
   }
-  qrTimer=setInterval(countdown,1000);countdown()
+  const showRoute=index=>{
+   const {html,url,footer}=pairContent(offer,mode,index)
+   modal(install?'更新手机脚本':'扫码安装与同步',html,footer)
+   if(!install&&!countdown())return
+   const qr=qrcode(0,'M');qr.addData(url);qr.make();$('.qr',sheet).innerHTML=qr.createSvgTag(6,24)
+   for(const button of $$('[data-route]',sheet))button.onclick=()=>showRoute(+button.dataset.route)
+  }
+  if(!install)qrTimer=setInterval(countdown,1000)
+  showRoute(0)
   return
  }
  if(a==='paired')return settings('sync')

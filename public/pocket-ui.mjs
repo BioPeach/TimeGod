@@ -221,8 +221,8 @@ export function mobilePanel(h,score){
  return studioLink(h.native?'native':'web')+box('手机与电脑',`<div class="stack"><p><b id="syncState">${esc(h.badge)}</b></p><small id="syncTime">上次同步　${when(c.last)}</small>
  <small id="syncIssue">${esc(h.problem)}</small>
  <div class="flex wrap">${btn('syncNow','立即同步','refresh-cw','primary')+ (c.conflicts.length?btn('showConflict','选择版本','','outline'): '')+(!h.native?btn('rePair','重新配对','','link'):'')}</div>
- <small>电脑保存完整记录。同一网络下，两端打开时自动同步。离线可增删改记录，计时、专注和全局设置需连电脑。手机统计仅覆盖已保存的时段。</small>
- ${h.native?'<small>电脑换地址时，重新扫描「iPhone 配对」二维码。</small>':`<small>Safari 分享 → 添加到主屏幕，开启「作为网页 App 打开」。${h.offlineShell?'已缓存离线界面。':'浏览器未确认离线缓存，断网时请保留此页。'}</small>${installLinks()}`}</div>`)+
+ <small>电脑保存完整记录。离线可增删改记录，计时、专注和全局设置需连电脑。手机统计仅覆盖已保存的时段。</small>
+ ${h.native?'<small>电脑开启自动连接后，TimeGod 会在局域网和 Tailscale 之间自动切换。两条线路都失效时，再扫描电脑上的「iPhone 配对」码。</small>':`<small>Safari 只使用当前网址。点分享 → 添加到主屏幕，开启「作为网页 App 打开」。${h.offlineShell?'已缓存离线界面。':'浏览器未确认离线缓存，断网时请保留此页。'}</small>${installLinks()}`}</div>`)+
  `<form id="phoneSettings" class="stack">`+box('这台手机的存储',`<div class="stack">
  <div class="flex wrap">${field('days','保留天数（含今天）',p.days,'number','required min="1" max="3650" step="1" inputmode="numeric"')}${btn('measure','估算占用','','outline')}</div>
  <p>另存未来提醒和生日、纪念日及其压缩封面。未同步及冲突记录始终保留。缩短天数只清理手机副本。</p>
@@ -249,8 +249,45 @@ export function conflictContents(c){
  <details><summary>查看全部字段</summary>${Object.entries(r).filter(([k])=>!['_v','id','updated','source'].includes(k)).map(([k,v])=>'<div>'+esc(k)+'　'+esc(k==='cover'?coverName(v):typeof v==='object'?JSON.stringify(v):v)+'</div>').join('')}</details>`:'<strong>已删除</strong>'}</section>`
  return `<p>两端都改过这条记录。请选择要保留的版本，其他记录不受影响。</p>${entry(row,'电脑')+entry(local,'手机')}${running?'<p>电脑仍在计时，结束后再同步可保留手机版本。</p>':''}`
 }
-export function pairContent(o,native){
- return `<div class="stack">${segment('qrMode',{web:'Safari 安装',ios:'iPhone 配对'},native?'ios':'web')}
- <div class="qr"></div><small id="pairTime" style="text-align:center"></small>${native?`<p>用相机扫描并打开 Scriptable。已配对时直接点 <b>TimeGod</b> 即可，不要重复扫同一张码。</p><small>二维码含一次性密钥，5 分钟有效，请勿分享。</small>`:`<center><code>${esc(o.url)}</code><small>仅 Safari 登录需用此配对码</small><h1>${esc(o.code)}</h1></center>
- <small>用 Safari 扫码，核对地址和证书。可先「分享 → 添加到主屏幕」，从猫神图标打开再输入配对码。要用小组件，展开手机页面里的安装说明。</small><details><summary>电脑证书 SHA-256</summary><code>${esc(o.certHash)}</code></details>`}</div>`
+const channel=address=>address.startsWith('100.')?'Tailscale':'局域网'
+export function desktopPhonePanel(o){
+ const mode=o.mobileMode||o.mobile||'auto',auto=mode==='auto'
+ const active=o.mobileAddresses||(o.mobile?[o.mobile]:[]),available=o.autoAddresses||[]
+ const choices={auto:'自动连接局域网和 Tailscale'}
+ for(const ip of o.addresses)choices[ip]='仅使用 '+ip
+ if(!auto&&!o.addresses.includes(mode))choices[mode]='仅使用 '+mode+'（当前不可用）'
+ const enabled=auto?available.length:o.addresses.includes(mode)
+ const status=active.map(ip=>`<span class="pill">${auto||available.includes(ip)?channel(ip):'指定地址'}已开启</span>`).join('')
+ return `<div class="stack" id="phoneConnection">
+ <div class="flex wrap"><b>${auto?'自动连接':'手动连接'}</b>${status||'<span class="pill">未开放手机访问</span>'}<small>已配对 ${o.paired} 台</small></div>
+ <p>${auto?'iPhone 上的 TimeGod 自动选择可用线路。外出时，请让电脑和手机连接同一个 Tailscale 私网。':'当前只使用指定地址。可在高级设置中恢复自动连接。'}</p>
+ ${o.mobileError?'<small class="danger">'+esc(o.mobileError)+'</small>':''}
+ ${enabled?`<div class="flex wrap">${btn('pair','Safari 安装','qr-code','outline','web')+btn('pair','iPhone 配对','smartphone','primary','ios')+btn('installer','更新手机脚本','download','outline')}</div>`:
+ '<small>当前连接方式不可用。请连接可信的局域网或 Tailscale，刷新后重试，也可在高级设置中指定地址。</small>'}
+ ${auto&&o.paired?'<small>已配对的旧版手机请在原地址可用时点「一键更新」，重新打开 TimeGod 并同步一次，之后就能自动切换。</small>':''}
+ <details><summary>首次安装和添加小组件</summary>
+ <p>① 在 iPhone 安装 Scriptable。扫「Safari 安装」码，核对电脑地址和证书，展开安装说明并复制脚本。</p>
+ <p>② 在 Scriptable 点 ＋，粘贴并命名为 TimeGod。用相机扫「iPhone 配对」码，允许本地网络和通知。</p>
+ <p>③ 长按主屏幕，添加 Scriptable 组件，编辑组件时选 TimeGod。各尺寸的内容在手机「设置与连接」里选。</p>
+ <p>电脑保留全部记录。手机默认保存近 14 天、未来提醒和纪念日，离线可继续记录，有冲突时在手机逐条选择。Safari 只用当前网址，关闭后没有定时通知，换入口前请先同步。</p></details>
+ <details><summary>高级设置 · 私网地址与单路连接</summary><div class="stack">
+ ${select('mobileRoute','连接方式',mode,choices)}
+ <small>${active.length?'正在监听 '+active.map(esc).join('、'):available.length?'自动连接可用地址 '+available.map(esc).join('、'):'暂无可自动连接的地址'}。仅在可信网络开放 HTTPS，不要映射到公网。</small>
+ <div class="flex wrap">${o.addresses.length?btn('mobileMode',active.length?'应用连接方式':'应用并开启手机访问','check','outline'):''}${btn('setting','刷新','refresh-cw','link','sync')}${o.mobile||o.paired||o.mobileError?btn('phoneOff','关闭并撤销所有配对','','danger'):''}</div></div></details></div>`
+}
+export function pairContent(o,mode,index=0){
+ const install=mode==='installer',direct=mode==='ios',landing=mode==='landing',native=direct||landing
+ const routes=o.endpoints||[o],route=routes[index]
+ const switcher=direct||routes.length<2?'':`<div class="flex wrap"><small>扫码入口</small><div class="segment">${routes.map(({url},i)=>`<button type="button" data-route="${i}" class="${i===index?'chosen':''}" aria-pressed="${i===index}">${channel(new URL(url).hostname)}</button>`).join('')}</div></div>`
+ const url=install?route.url:direct?o.ios:landing?route.url+'#ios='+new URL(o.ios).searchParams.get('ticket'):route.url+'#sync'
+ const help=install?'用 iPhone 相机扫码打开脚本更新页，无需输入配对码。已启用一键更新的手机可直接在 TimeGod 里更新。'
+  :native?(landing?'扫码后在网页点「用 Scriptable 打开」。':'用 iPhone 相机扫码并打开 Scriptable。')+(routes.length>1?'配对后 TimeGod 会自动切换局域网和 Tailscale。':'')+'配对码仅限本人使用，请勿分享。'
+  :'扫码后核对网址和证书，展开安装说明复制脚本。仅使用 Safari 时，可先「分享 → 添加到主屏幕」，从主屏幕打开后再输入配对码。'
+ const html=`<div class="stack">${install?'':segment('qrMode',{web:'Safari 安装',ios:'iPhone 配对'},native?'ios':'web')}
+ ${switcher}<div class="qr"></div>${install?'':'<small id="pairTime" style="text-align:center"></small>'}
+ ${mode==='web'?`<center><small>仅 Safari 登录需用此配对码</small><h1 id="pairCode">${esc(o.code)}</h1></center>`:''}
+ <p>${help}</p>
+ ${direct?'':`<code>${esc(route.url)}</code><details><summary>电脑证书 SHA-256</summary><code>${esc(route.certHash)}</code></details>`}</div>`
+ const fallback=native?btn('qrMode',landing?'改用直接扫码':'相机无法识别？改用网页中转','','link',landing?'ios':'landing'):''
+ return {url,html,footer:fallback+(install?'':btn('qrMode','换新码','refresh-cw','outline',mode))+btn('paired','完成','','primary')}
 }

@@ -1,6 +1,6 @@
 // This screen is native. It never needs WebKit, a web origin or a browser
 // callback to open, read the local calendar or make an offline edit.
-const phoneBuild='1.3.7'
+const phoneBuild='1.3.9'
 const waitMS=ms=>new Promise(done=>Timer.schedule(ms,false,()=>done()))
 function appearance(){
  try{return TimeGodWidget.widgetColor(JSON.parse(read('prefs')?.palette||'{}').primary)}catch{return '#7254df'}
@@ -44,14 +44,16 @@ async function refreshLocal(c,force){
  if(c.server&&auth.server!==c.server)throw Error('手机和电脑对应不同的日历，原记录已保留。')
  if(c.conflicts.length)return c
  if(c.pending.length&&TimeGodWidget.needsCoverSupport(c)){
-  const status=await request('poll',{})
+  const status=await request('poll',{},auth)
   TimeGodWidget.checkCoverSupport(status)
  }
  if(!force&&c.server&&!c.pending.length&&c.days===c.prefs.days&&c.date===TimeGodWidget.today()){
-  const p=await request('poll',{})
+  const p=await request('poll',{},auth)
   if(p.rev===c.rev&&p.focusSeq===c.focusSeq&&p.holidayRev===c.holidayRev&&p.version===c.version)return c
  }
- const res=await request('pocket',TimeGodWidget.pullRequest(c))
+ const verified=current()
+ if(!sameDevice(auth,verified))throw Error('配对已变化，请重新打开 TimeGod。')
+ const res=await request('pocket',TimeGodWidget.pullRequest(c),verified)
  if(res.server!==auth.server)throw Error('配对信息有变化，原记录已保留。')
  return nativeWrite(c,TimeGodWidget.accept(c,res))
 }

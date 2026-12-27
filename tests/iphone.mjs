@@ -48,6 +48,8 @@ class Stack{
  setPadding(){}
 }
 const config={},args={},mocks={FileManager:{local:()=>fm},UUID:{string:randomUUID},Data,Request,Notification,config,args,ListWidget:Stack,Color:class{},Font:{boldSystemFont:()=>1,systemFont:()=>2},Image:{fromData:()=>1},Size:class{}}
+const credential='TimeGod.community.device.v1',keyring=new Map()
+mocks.Keychain={contains:k=>keyring.has(k),get:k=>keyring.get(k),set:(k,v)=>keyring.set(k,v),remove:k=>keyring.delete(k)}
 let rendered=[]
 mocks.Color=class{constructor(hex,alpha=1){assert.match(hex,/^#[a-f0-9]{6}$/i);assert.ok(alpha>=0&&alpha<=1)}static clear(){return new this('#ffffff',0)}}
 mocks.DrawContext=class{
@@ -62,6 +64,7 @@ const lib=await new AsyncFunction(...Object.keys(mocks),source.slice(0,cut)+'\nr
 for(const host of ['127.0.0.1:17896',login.host+'@example.invalid',[192,0,2,1].join('.')+':17896',demoHost+':80'])assert.equal(lib.privateHost(host),false)
 const user=await lib.request('link',{server:''},login)
 const auth={...user,host:login.host}
+keyring.set(credential,JSON.stringify(auth))
 assert.ok(get('phones').includes(user.device))
 assert.throws(()=>endpoint(sent))
 let c=accept(newCache(),await lib.request('pocket',pullRequest(newCache()),auth))
@@ -96,7 +99,6 @@ console.log('PASS · 运行打包脚本与真实本机同步模块，对接模�
 
 // Deliberately withhold WebKit and browser-only APIs from the standalone
 // Scriptable home. Use real pairing, the original v1 cache and sync logic.
-const keyring=new Map([['TimeGod.community.device.v1',JSON.stringify(auth)]])
 set('phones',[user.device])
 let views=0,actions=[],forms=[],offline=false,lists=[],errors=[]
 class NativeRow{
@@ -144,7 +146,6 @@ class NativeAlert{
 let photoSaved='',clip='',notices=[]
 const fns={...mocks,crypto:undefined,TextEncoder:undefined,structuredClone:undefined,
  Image:{fromData:x=>x},Photos:{save:x=>{photoSaved=x.toBase64String()}},Pasteboard:{copyString:x=>{clip=x}},
- Keychain:{contains:k=>keyring.has(k),get:k=>keyring.get(k),set:(k,v)=>keyring.set(k,v)},
  Script:{complete(){},name:()=>'TimeGod'},Alert:NativeAlert,UITable:NativeTable,UITableRow:NativeRow,
  WebView:class{constructor(){views++;throw Error('WebKit disabled')}},
  Timer:{schedule:(n,loop,callback)=>{const h=setTimeout(callback,loop?18000:1);return {invalidate:()=>clearTimeout(h)}}},
@@ -411,3 +412,130 @@ assert.ok(lists[0].includes('打开完整日历'))
 assert.deepEqual(errors,[])
 assert.equal(views,0)
 console.log('PASS · 无 WebView、无电脑时可读写清单及组件，联网同步待办与完成状态、跨夜日程及日志，支持已有及全新缓存')
+// Two synthetic interfaces to the same library. Only probes may be raced.
+{
+ const {version:desktopVersion}=await import('../update.mjs')
+ const lan=login.host,vpn=[100,79,1,2].join('.')+':17896',changed=lan.replace('.1:', '.11:')
+ const calls=[],effects=[],files=[],fail=new Map()
+ let hosts=[lan,vpn],auto=true,ticket=null,claims=0,drop=false,hold
+ const getAuth=()=>JSON.parse(keyring.get(credential))
+ const useAuth=auth=>keyring.set(credential,JSON.stringify(auth))
+ class RoutedRequest {
+  constructor(url){this.url=new URL(url)}
+  async loadString(){
+   assert.equal(this.onRedirect(),null)
+   assert.equal(this.url.pathname,'/TimeGod.js')
+   files.push(this.url.host);this.response={statusCode:200}
+   return source
+  }
+  async loadJSON(){
+   const host=this.url.host
+   calls.push(host)
+   assert.equal(this.url.pathname,'/pocket-box')
+   assert.equal(this.onRedirect(),null)
+   const mode=fail.get(host)
+   if(mode==='offline')throw Error('offline')
+   if(mode==='denied')return {error:'手机未配对'}
+   let actual=''
+   const reply=iosMessage(JSON.parse(this.body),ticket,()=>{claims++;ticket=null},(op,x)=>{
+    actual=op;effects.push([host,op])
+    return {version:desktopVersion,server:auth.server}
+   },hosts,auto)
+   if(mode==='corrupt')reply.cipher=(reply.cipher[0]==='x'?'y':'x')+reply.cipher.slice(1)
+   if(actual&&drop)throw Error('lost response after processing')
+   if(actual&&hold){
+    const paused=hold;hold=null;paused.ready()
+    await paused.resume
+   }
+   return reply
+  }
+ }
+ const context={...fresh,Request:RoutedRequest,args:{}}
+ const scriptAtBoot=new AsyncFunction(...Object.keys(context),previous.slice(0,previous.lastIndexOf('try{\n if(config.runsInWidget)'))+
+  '\nnativeHome=async()=>{}; return {request,run,loadRelease}')
+ let dual=await scriptAtBoot(...Object.values(context))
+ // Upgrade a legacy single-address keychain without scanning or resending.
+ const legacy={device:auth.device,key:auth.key,host:lan,server:auth.server}
+ useAuth(legacy)
+ const poll=await dual.request('poll',{})
+ assert.deepEqual(calls,[lan])
+ assert.deepEqual(getAuth(),{...legacy,hosts})
+ assert.ok(!('hosts' in poll)&&!('autoHost' in poll))
+ fail.set(lan,'corrupt')
+ calls.length=0
+ await dual.request('pocket',{})
+ assert.deepEqual(calls,[lan,vpn,vpn])
+ assert.deepEqual(effects.at(-1),[vpn,'pocket'])
+ assert.equal(getAuth().host,vpn)
+ await dual.loadRelease(getAuth(),version)
+ assert.deepEqual(files,[vpn])
+ fail.clear();fail.set(vpn,'denied')
+ await dual.request('poll',{})
+ assert.equal(getAuth().host,lan)
+ fail.clear();drop=true
+ const count=effects.length
+ await assert.rejects(dual.request('save',{}),/未连接/)
+ assert.equal(effects.length,count+1)
+ drop=false
+ const valid=getAuth()
+ useAuth({...valid,server:'unrelated'})
+ await assert.rejects(dual.request('save',{}),/原来配对/)
+ assert.equal(effects.length,count+1)
+ useAuth(valid)
+ fail.set(lan,'denied');fail.set(vpn,'offline')
+ await assert.rejects(dual.request('save',{}),e=>e.status!==401)
+ assert.equal(effects.length,count+1)
+ fail.set(lan,'offline')
+ for(let i=0;i<10;i++)await assert.rejects(dual.request('poll',{}),/未连接/)
+ assert.deepEqual(getAuth(),valid)
+ dual=await scriptAtBoot(...Object.values(context))
+ fail.delete(vpn)
+ await dual.request('poll',{})
+ assert.equal(getAuth().host,vpn)
+ fail.clear()
+ // Transient adapter loss retains a fallback. Manual mode discards it.
+ hosts=[vpn];fail.set(lan,'offline')
+ await dual.request('poll',{})
+ assert.deepEqual(getAuth().hosts,[vpn,lan])
+ fail.clear();hosts=[changed,vpn]
+ await dual.request('poll',{})
+ assert.deepEqual(getAuth().hosts,[vpn,changed])
+ auto=false;hosts=[vpn]
+ await dual.request('poll',{})
+ assert.deepEqual(getAuth().hosts,[vpn])
+ auto=true;hosts=[lan,vpn];fail.set(lan,'offline')
+ ticket={ios:randomBytes(32).toString('base64url'),expires:Date.now()+15000}
+ context.args.queryParameters={ticket:ticket.ios,host:lan,alt:vpn}
+ calls.length=0
+ await dual.run()
+ assert.equal(claims,1)
+ assert.deepEqual(calls,[lan,vpn,vpn,vpn]) // two probes, one link, old logout
+ assert.deepEqual(getAuth().hosts,[vpn,lan])
+ const active=getAuth()
+ fail.clear();useAuth({...active,hosts:[vpn,[8,8,8,8].join('.')+':17896']})
+ calls.length=0
+ await dual.request('poll',{})
+ assert.deepEqual(calls,[vpn])
+ // An in-flight reply cannot restore a revoked pairing or overwrite a
+ // more recent successful poll.
+ function pause(){
+  const {promise:ready,resolve:signal}=Promise.withResolvers()
+  const {promise:resume,resolve:release}=Promise.withResolvers()
+  hold={ready:signal,resume}
+  return {ready,release}
+ }
+ let gate=pause()
+ const stale=dual.request('poll',{})
+ await gate.ready
+ hosts=[changed,vpn]
+ await dual.request('poll',{})
+ gate.release();await stale
+ assert.deepEqual(getAuth().hosts,[vpn,changed])
+ gate=pause()
+ const late=dual.request('poll',{})
+ await gate.ready
+ keyring.delete(credential)
+ gate.release();await assert.rejects(late,/配对已变化/)
+ assert.equal(keyring.has(credential),false)
+ console.log('PASS · 双地址自动学习与切换、扫码只消费一次、更新下载、断网不重发写入、过期响应不覆盖新配对')
+}
