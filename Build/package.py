@@ -38,6 +38,8 @@ entries += [
     'docs/confirm.png',
     'docs/conflict.png',
     'docs/connect.png',
+    'docs/dot-connect.png',
+    'docs/dot-ready.png',
     'docs/paired-network.png',
     'docs/review-followup.png','docs/review-distribution.png',
     'docs/first.png',

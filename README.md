@@ -1,7 +1,7 @@
 <div align="center">
 <h1>掌控时间的神 · TimeGod</h1>
 <p>在七天日历里安排时间、记录心情。周末翻一翻，看看精力花在了哪里，什么事让自己开心。</p>
-<p><a href="https://github.com/BioPeach/TimeGod/releases/download/v1.3.6/TimeGod-1.3.6-win-x64.zip"><strong>下载 Windows x64 完整包</strong></a>　·　<a href="#时间总结">时间总结</a>　·　<a href="#功能一览">功能一览</a>　·　<a href="#安装与升级">安装与升级</a>　·　<a href="使用说明.md">用户手册</a></p>
+<p><a href="https://github.com/BioPeach/TimeGod/releases/download/v1.3.6/TimeGod-1.3.6-win-x64.zip"><strong>下载 Windows x64 完整包</strong></a>　·　<a href="#时间总结">时间总结</a>　·　<a href="#功能一览">功能一览</a>　·　<a href="#用-dot-记事和复盘">Dot 助手</a>　·　<a href="#安装与升级">安装与升级</a>　·　<a href="使用说明.md">用户手册</a></p>
 </div>
 
 ![TimeGod 默认七天日历，按全天时间轴展示一周的色块、待办和心情](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/calendar.png)
@@ -108,6 +108,7 @@
 | [排日程](使用说明.md#日历与调休) | 在日、七天、月视图间切换，拖选时间，查找跨夜记录，识别法定放假和补班 |
 | [迁入旧日历](使用说明.md#迁入旧日历) | 导入日历文件或整理好的文本，先预览，再选要留下的记录 |
 | [快速记事](使用说明.md#一句话记事) | 一句中文拆成多条记录，整理长对话，逐条核对后保存 |
+| [Dot 助手](#用-dot-记事和复盘) | 在对话里查日程、补记项目用时、设提醒、记心情、暂停或继续计时，按记录复盘 |
 | [待办与提醒](使用说明.md#待办与提醒) | 批量新建或修改，拖动排序，安排优先级、截止时间和提前提醒，查看提醒中心 |
 | [项目与专注](使用说明.md#项目与专注) | 跟随当前日历或指定项目，正向计时、倒计时、补记投入，按层级看分布 |
 | [工作日志](使用说明.md#工作日志) | 自选工时分类，按项目回看一天或一周，写手记，预览并导出当天的文字或 Word |
@@ -128,6 +129,28 @@
 | ![说一句并选择基准日期](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/say.png) | ![核对日历、习惯、快乐和待办](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/confirm.png) |
 
 本机解析常见中文日期、相对时间和多条记录。识别结果可逐条改、取消勾选，再确认入库。粘贴多轮对话时也能先整理。AI 模型由你另外配置，日常记录无需 API Key。
+
+## 用 Dot 记事和复盘
+
+画完地图，手上还沾着颜料。可以把刚做完的事、明天的安排和眼下的心情一起告诉 **ChatGPT 的 Dot**。接好本机助手后，Dot 可以通过这台电脑上的任务把记录写进 TimeGod，省去逐条填表。
+
+> 今天上午 9 点到 9 点半画地图，记在《城市图鉴》项目下。明天下午 3 点给插画上色，提前半小时提醒我。刚才颜料洒了，记件糟心事，扣 12 分。先给我看预览，等我确认再写入。
+
+| 这句话拆成了什么 | 确认后在哪里看 |
+| --- | --- |
+| 今天 09:00–09:30，画地图 | 日历多一条实记，《城市图鉴》增加 30 分钟 |
+| 明天 15:00，给插画上色 | 待办保留 15:00 的时间，提醒设在 14:30 |
+| 颜料洒了 | 快乐日历记下糟心事，当天 SAN −12 |
+
+**在电脑上接好一次，出门也能从手机给同一个 Dot 发消息。** 电脑需联网并打开 ChatGPT，Dot 要能在这台电脑上启动有 TimeGod 工具权限的本机任务。[Dot 的电脑连接说明](https://learn.chatgpt.com/docs/dots/computers-and-apps)
+
+![TimeGod 中展开本机助手的测试用语和复制助手指令入口，演示库已允许 MCP](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@2c31d30fe7c14305c259bb0cd7f936e6b2253c2d/docs/dot-ready.png)
+
+- **查安排**　“查今天的记录，不读待办（tasks=false）。午后哪些时段没排日程？只查不改。”
+- **切换计时**　“暂停画地图的计时，待办留着。”回来再说“继续刚才的计时。”
+- **回顾一周**　“按本周能读到的记录，把《城市图鉴》的投入按天列出来。哪些天提到过开心的事？”
+
+TimeGod 不会自动翻阅聊天。预览要在指令里明确提出，授权后工具可以直接写入。没接本机工具时，也可以把想记录的几句话粘到「对话整理」，核对后保存。[查看接入图解、可见范围与撤销方法](使用说明.md#dot)
 
 ## 从一条待办到项目投入
 
@@ -242,6 +265,17 @@
 「设置与连接 → 数据与更新」可设置自动更新。默认只检查本机文件夹，按需填入 GitHub 发布地址。手机脚本单独更新，电脑升级后先同步到待同步为 0，再点 TimeGod 清单中的 **一键更新**。
 
 [查看更新设置](docs/install.md#选择更新方式) · [更新手机脚本](docs/mobile.md)
+
+</details>
+
+<details>
+<summary><strong>让 Dot 帮忙记事</strong>　连接电脑、授权与只读测试</summary>
+
+1. 在装有 TimeGod 的电脑上打开 ChatGPT，从 Dot 的个人资料里找到「Computers」，核对电脑后允许访问。
+2. 在 TimeGod 打开「设置与连接 → AI 助手 → 本机助手与 MCP」。点「连接本机助手」并确认，重启客户端。也可按[手册](使用说明.md#dot)手动配置。
+3. 让 Dot 在这台电脑上新开本机 Codex 任务，先说「只调用 time_read，传 statusOnly=true，告诉我是否连通，别读日志或写入」。看到 `connected=true` 再试上面的例子。
+
+![本机助手的连接与手动配置入口](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@2c31d30fe7c14305c259bb0cd7f936e6b2253c2d/docs/dot-connect.png)
 
 </details>
 

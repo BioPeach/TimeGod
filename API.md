@@ -4,6 +4,8 @@
 
 助手只处理用户指定的普通事件、文字日志、快乐与待办。先读当前版本和已有记录。用户只在询问时不要写入。重试同一请求请沿用请求编号，内容改变则使用新编号。以返回的 rev、ids、skipped 为准。并发版本冲突时重新核对，不要盲目覆盖。
 
+**想直接和 Dot 说话？** 先看[图解与对话示例](使用说明.md#dot)。让 Dot 在已连接的电脑上使用本机任务，先以 `statusOnly=true` 测试 `time_read`。仅开通本机 MCP 即可，无需为此生成 HTTP 密钥。
+
 ## 连接
 
 - 本机 stdio MCP 通过 `runtime/node.exe` 启动，参数为 `--no-warnings` 和 `assistant.mjs` 的绝对路径。应用内可以复制实际命令和参数。先开启本机 MCP 授权。参考 [MCP 传输规范](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)。
