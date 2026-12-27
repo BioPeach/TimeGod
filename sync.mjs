@@ -23,6 +23,7 @@ export function open(bytes,pass){
   const cipher=createDecipheriv('aes-256-gcm',derive(pass,bytes.subarray(4,20)),bytes.subarray(20,32))
   cipher.setAuthTag(bytes.subarray(32,48))
   const obj=JSON.parse(Buffer.concat([cipher.update(bytes.subarray(48)),cipher.final()]))
+  if(obj.config?.sam&&!obj.config.san){obj.config.san=obj.config.sam;delete obj.config.sam}
   need(obj.config?.san&&Array.isArray(obj.rows));return obj
  }catch{throw Error('远端数据或同步口令不正确，已停止同步')}
 }

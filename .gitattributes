@@ -3,3 +3,5 @@
 *.png binary
 public/lib/* -text
 licenses/* -text
+iPhone/TimeGod.js -text -diff
+public/cover-art.mjs -diff

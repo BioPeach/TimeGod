@@ -1,3 +1,4 @@
+import {holidayData,holidayStatus,checkHolidays} from './holiday-update.mjs'
 import {fitnessReminder} from './public/fitness.mjs'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -8,10 +9,13 @@ import {randomBytes,randomInt,createHash,X509Certificate} from 'node:crypto'
 import {spawnSync} from 'node:child_process'
 import {createRequire} from 'node:module'
 import {base,dir,get,set,rev,state,focusStatus,focusAction,finishDue,commit,timerPlan,backup,need,replaceSnapshot} from './store.mjs'
-import {alerts,stamp,today} from './public/core.mjs'
+import {alerts,stamp,today,san,sanTier} from './public/core.mjs'
 import {sync,syncInfo,startSync} from './sync.mjs'
 import {assistant,modelDraft,saveModel} from './api.mjs'
-import {stage,version} from './update.mjs'
+import {stage,version,pauseInstall} from './update.mjs'
+import {mobileStats,reconcile,iosMessage,serverId} from './pocket-server.mjs'
+import {widgetSettings,updateWidgets,refreshWidgets,updateWidgetTheme} from './widgets.mjs'
+import {widgetPacket} from './public/pocket.mjs'
 const {Lunar}=createRequire(import.meta.url)('./public/lib/lunar.js')
 const port=Number(process.env.TG_PORT||17895),local='127.0.0.1:'+port
 const token=()=>randomBytes(32).toString('base64url')
@@ -55,14 +59,45 @@ async function openMobile(address){
 async function checkUpdate(x){
  need(!updateBusy,'正在检查版本')
  const cfg=get('updates',{on:true,address:''})
- if(x){cfg.address=String(x.address||'').trim();cfg.on=!!x.on;set('updates',cfg)}
+ if(x){
+  cfg.address=String(x.address||'').trim()
+  cfg.on=!!x.on
+  const paused=!cfg.on&&pauseInstall()
+  cfg.message=cfg.on?'已开启自动更新。':paused?'已关闭自动更新，已暂停下次启动安装。':'已关闭自动更新。'
+  set('updates',cfg)
+  if(x.saveOnly)return cfg.message
+ }
  updateBusy=true
- try{cfg.message=await stage(cfg.address);return cfg.message}
+ try{cfg.message=await stage(cfg.address,cfg.on);return cfg.message}
  catch(e){cfg.message=e.message;throw e}
  finally{updateBusy=false;set('updates',cfg)}
 }
+// Only existing paired Scriptable clients may redeem a short-lived design.
+// Keep photos in memory, out of the sync database, QR code and backups.
+const offers=new Map()
+function forgetWidget(code){
+ clearTimeout(offers.get(code)?.timer)
+ offers.delete(code)
+}
+function offerWidget(v,sender){
+ const recipients=get('phones',[]).filter(k=>k.startsWith('ios-'))
+ need(connected&&recipients.length,'请先在「手机与同步」中配对 iPhone 的 TimeGod。')
+ const packet=widgetPacket(v)
+ for(const [k,p] of offers)if(p.sender===sender)forgetWidget(k)
+ let code
+ do{code=String(randomInt(10000000,100000000))}while(offers.has(code))
+ const timer=setTimeout(()=>forgetWidget(code),600000)
+ timer.unref()
+ offers.set(code,{packet,sender,recipients,timer,until:Date.now()+600000})
+ return {code}
+}
 function desktopCommands(op,v){
- if(op==='info')return info()
+ if(op==='widgetOffer')return offerWidget(v,'desktop')
+ if(op==='holidayCheck')return checkHolidays(true)
+ if(op==='info')return {...info(),widgets:widgetSettings(),estimate:mobileStats()}
+ if(op==='widgets')return updateWidgets(v)
+ if(op==='widgetTheme')return updateWidgetTheme(v)
+ if(op==='estimate')return mobileStats(v.days)
  if(op==='backup')return {file:backup()}
  if(op==='restore')return replaceSnapshot(v.snapshot,v.rev,'恢复前')
  if(op==='install'){
@@ -90,10 +125,12 @@ function desktopCommands(op,v){
   return {secret}
  }
  if(op==='apiDel'){set('api',get('api',[]).filter(k=>k.id!==v.id));return info()}
- if(op==='phoneOff'){shutMobile();set('phones',[]);set('mobile','');return info()}
+ if(op==='phoneOff'){for(const code of offers.keys())forgetWidget(code);shutMobile();set('phones',[]);set('mobile','');return info()}
+ if(op==='installer')return openMobile(v.address).then(()=>({url:'https://'+connected+':'+(port+1)+'/iphone.html',certHash}))
  if(op==='pair')return openMobile(v.address).then(()=>{
-  pair={code:String(randomInt(10000000,100000000)),expires:Date.now()+300000,remaining:6}
-  return {url:'https://'+connected+':'+(port+1)+'/',code:pair.code,certHash}
+  pair={code:String(randomInt(10000000,100000000)),ios:token(),expires:Date.now()+300000,remaining:6}
+  const host=connected+':'+(port+1)
+  return {url:'https://'+host+'/',ios:'scriptable:///run/TimeGod?host='+host+'&ticket='+pair.ios,code:pair.code,certHash}
  })
  throw Error('操作无效')
 }
@@ -103,11 +140,55 @@ async function jsonBody(req){
  for await(const x of req){n+=x.length;need(n<=16000000,'文件过大');b.push(x)}
  return JSON.parse(Buffer.concat(b).toString()||'{}')
 }
+function mobileOp(op,v,id){
+ if(op==='widgetReceive'){
+  const item=offers.get(v?.code)
+  need(item&&item.until>Date.now()&&item.recipients.includes(id)&&(item.sender==='desktop'||get('phones',[]).includes(item.sender)),'组件码无效或已过期，请重新发送。')
+  forgetWidget(v.code)
+  return item.packet
+ }
+ if(op==='pocket')return reconcile(v)
+ if(op==='estimate')return mobileStats(v.days)
+ if(op==='poll')return {...holidayStatus(),rev:rev(),focusSeq:get('focusSeq',0),now:stamp(),version}
+ if(op==='logout'){set('phones',get('phones',[]).filter(k=>k!==id));return true}
+ if(op==='timer'){
+  const s=state()
+  need(v.rev===s.rev,'数据已更新，请刷新')
+  return commit(timerPlan(s,v.op,v.data,v.at),'移动端计时')
+ }
+ if(op==='focus')return focusAction(v)
+ if(op==='save'&&!v.config){
+  const {items,rev,remove,dedupe,requestId}=v
+  return commit({items,rev,remove,dedupe,requestId},'移动端')
+ }
+ if(op==='save'&&v.config){
+  const config={...v.config},prior=state().config.taskOrder||[],next=[...config.taskOrder||[]]
+  const visible=new Set(next)
+  let index=0
+  config.taskOrder=[...prior.map(k=>visible.has(k)?next[index++]:k),...next.slice(index)]
+  return commit({config,items:v.items,rev:v.rev,remove:v.remove,dedupe:v.dedupe,requestId:v.requestId},'移动端设置')
+ }
+ throw Error('不支持这个手机操作')
+}
 const types={'.js':'text/javascript','.html':'text/html','.css':'text/css','.mjs':'text/javascript','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'}
+// Keep the full-body large frames for widgets. Browser app windows must
+// use the compact keylined frames even if Edge asks for the largest icon.
+function taskIcon(tier){
+ const ico=fs.readFileSync(path.join(base,'moods','cat-'+tier+'.ico'))
+ const total=ico.readUInt16LE(4)
+ for(let i=0;i<total;i++){
+  const offset=6+16*i
+  if((ico[offset]||256)>96&&i){
+   ico.writeUInt16LE(i,4)
+   return ico.subarray(0,ico.readUInt32LE(offset+12))
+  }
+ }
+ return ico
+}
 function handler(phone,host){
  return async function(req,res){
   const send=(value,code=200,mime='application/json')=>{
-   res.writeHead(code,{'Content-Type':mime+(mime==='image/png'?'':'; charset=utf-8')})
+   res.writeHead(code,{'Content-Type':mime+(mime.startsWith('image/')?'':'; charset=utf-8')})
    res.end(Buffer.isBuffer(value)?value:JSON.stringify(value))
   }
   res.setHeader('Cache-Control','private, no-store')
@@ -119,19 +200,34 @@ function handler(phone,host){
    const route=req.url.split('?')[0]
    if(req.method==='GET'){
     if(route==='/ping'&&!phone)return send({app:'TimeGod',version})
+    const icon=!phone&&/^\/taskbar-([0-9])\.ico$/.exec(route)
+    if(icon)return send(taskIcon(icon[1]),200,'image/x-icon')
+    if(route==='/TimeGod.js'&&phone){
+     res.setHeader('Content-Disposition','attachment; filename="TimeGod.js"')
+     return send(fs.readFileSync(path.join(base,'iPhone','TimeGod.js')),200,'application/octet-stream')
+    }
     const file=route==='/'?'index.html':route.slice(1),type=types[path.extname(file)]
     if(!type||!/^(lib\/)?[a-z0-9_-]+\.[a-z]+$/i.test(file)||!fs.existsSync(path.join(base,'public',file)))return send({},404)
-    return send(fs.readFileSync(path.join(base,'public',file)),200,type)
+    const content=fs.readFileSync(path.join(base,'public',file))
+    if(!phone&&file==='index.html'){
+     const html=content.toString().replace('href="/icon.png?v=cat12" type="image/png"','href="/taskbar-7.ico?v=134" type="image/x-icon"')
+     return send(Buffer.from(html),200,type)
+    }
+    return send(content,200,type)
    }
    if(req.method!=='POST')return send({},405)
    const key=(req.headers.authorization||'').replace(/^Bearer /,'')
+   if(phone&&route==='/pocket-box'){
+    const envelope=await jsonBody(req)
+    return send(iosMessage(envelope,pair,()=>{pair=null},mobileOp))
+   }
    if(!phone&&route==='/desktop'&&key===ticket){rotate();return send({key:desktop})}
    if(phone&&route==='/pair'){
     const v=await jsonBody(req)
     if(!pair||pair.expires<Date.now()||pair.remaining--<=0||pair.code!==v.code)return send({error:'配对码无效或已过期，请在电脑端刷新'},401)
     const key=token();pair=null
     set('phones',[...get('phones',[]).slice(-11),hash(key)])
-    return send({key})
+    return send({key,server:serverId()})
    }
    if(route.startsWith('/api/v1/')&&!phone){
     if(!get('api',[]).some(a=>a.hash===hash(key)))return send({error:'助手未授权'},401)
@@ -140,8 +236,10 @@ function handler(phone,host){
    }
    if(phone?!get('phones',[]).includes(hash(key)):key!==desktop)return send({error:'请重新连接'},401)
    const v=await jsonBody(req),op=route.slice(1)
-   if(op==='poll')return send({rev:rev(),focusSeq:get('focusSeq',0),now:stamp(),version})
-   if(op==='state')return send({...state(),...focusStatus(),phone,now:stamp(),version})
+   if(phone&&op==='widgetOffer')return send(offerWidget(v,hash(key)))
+   if(phone&&(['pocket','estimate'].includes(op)||op==='save'&&v.config))return send(mobileOp(op,v,hash(key)))
+   if(op==='poll')return send({...holidayStatus(),rev:rev(),focusSeq:get('focusSeq',0),now:stamp(),version})
+   if(op==='state')return send({...state(),...holidayData(),...focusStatus(),phone,now:stamp(),version})
    if(op==='focus')return send(focusAction(v))
    if(op==='save'){
     const {items,config,rev,remove,undo,dedupe,requestId}=v
@@ -176,10 +274,28 @@ function schedule(){
 const server=http.createServer(handler(false,local))
 server.on('error',e=>{process.stderr.write(e.code||'启动失败');process.exit(1)})
 server.listen(port,'127.0.0.1',async()=>{
+ // Migrate the previous official channel only. Keep opt-outs and custom feeds.
+ const updates=get('updates')
+ if(updates?.address==='https://github.com/BioPeach/TimeGod/releases/latest/download/TimeGod.tgu'){
+  set('updates',{...updates,address:'https://github.com/BioPeach/TimeGod/releases/latest/download/TimeGod-v2.tgu'})
+ }
  const checkFocus=()=>{try{if(finishDue())notify({type:'focused'})}catch(e){process.stderr.write('专注保存失败 '+e.message+'\n')}}
  checkFocus();setInterval(checkFocus,1000).unref()
  rotate();notify({type:'ready'})
  if(process.env.TG_TEST)return
+ holidayData()
+ const calendarUpdate=()=>checkHolidays().catch(()=>{})
+ setTimeout(calendarUpdate,6000).unref();setInterval(calendarUpdate,21600000).unref()
+ let lastTier=-2,lastCheck=''
+ const redraw=()=>{try{
+  refreshWidgets()
+  const cfg=widgetSettings(),key=rev()+'@'+stamp()+'@'+cfg.dynamic
+  if(key===lastCheck)return
+  const s=state(),tier=cfg.dynamic?sanTier(san(s.rows,s.config,today()).value):-1
+  if(tier!==lastTier){notify({type:'mood',tier});lastTier=tier}
+  lastCheck=key
+ }catch{process.stderr.write('桌面组件刷新失败\n')}}
+ redraw();setInterval(redraw,5000).unref()
  startSync()
  schedule();setInterval(schedule,15000).unref()
  const update=()=>{if(get('updates',{on:true}).on)checkUpdate().catch(()=>{})}

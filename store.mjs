@@ -1,35 +1,45 @@
-import {defaultPlans,focusTime,focusSegments,focusMatch,classify,priorities,spans} from './public/projects.mjs'
-import {coachDefaults,activities} from './public/fitness.mjs'
+import {defaultPlans,focusTime,focusSegments,focusMatch,classify} from './public/projects.mjs'
+import {coachDefaults} from './public/fitness.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import path from 'node:path'
 import fs from 'node:fs'
 import {randomUUID,createHash} from 'node:crypto'
 import {isDeepStrictEqual as equal} from 'node:util'
-import {validDay,validTime,validStamp,defaults,stamp,today,diff,joys,plus} from './public/core.mjs'
+import {validDay,validTime,validStamp,defaults,stamp,today,diff,plus} from './public/core.mjs'
 export const base=import.meta.dirname,dir=process.env.TG_DATA||path.join(base,'data')
-fs.mkdirSync(dir,{recursive:true})
-const db=new DatabaseSync(path.join(dir,'time.sqlite'))
-db.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL); CREATE TABLE IF NOT EXISTS receipts(k TEXT PRIMARY KEY,body TEXT NOT NULL)')
-export const get=(k,def=null)=>{const v=db.prepare('SELECT v FROM meta WHERE k=?').get(k);return v?JSON.parse(v.v):def}
-export const set=(k,v)=>db.prepare('INSERT OR REPLACE INTO meta VALUES(?,?)').run(k,JSON.stringify(v))
+const databaseFile=path.join(dir,'time.sqlite')
+let writer
+// Discovery and read-only MCP calls must not create a database or initialize settings.
+function writable(){
+ if(writer)return writer
+ fs.mkdirSync(dir,{recursive:true})
+ const db=new DatabaseSync(databaseFile)
+ try{
+  db.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL); CREATE TABLE IF NOT EXISTS receipts(k TEXT PRIMARY KEY,body TEXT NOT NULL)')
+  if(!get('coachSince',null,db))db.prepare("INSERT OR IGNORE INTO meta VALUES('coachSince',?)").run(JSON.stringify(today()))
+  writer=db
+  return db
+ }catch(e){db.close();throw e}
+}
+export const get=(k,def=null,db=writable())=>{const v=db.prepare('SELECT v FROM meta WHERE k=?').get(k);return v?JSON.parse(v.v):def}
+export const set=(k,v)=>writable().prepare('INSERT OR REPLACE INTO meta VALUES(?,?)').run(k,JSON.stringify(v))
 export const rev=()=>get('revision',0)
-if(!get('coachSince'))set('coachSince',today())
-function upgrade(c){
- const categories=[...c.categories,...defaults.categories.filter(v=>!c.categories.some(x=>x.id===v.id))]
- return {...c,categories,plans:c.plans??structuredClone(defaultPlans),
-  exercise:{...coachDefaults,since:get('coachSince'),...c.exercise}}
+function upgrade(c,db){
+ if(c.sam&&!c.san){c.san=c.sam;delete c.sam}
+ const old=c.categories
+ if(!c.iosNine){
+  c={...c,iosNine:true,categories:defaults.categories.map(v=>(old.find(x=>x.id===v.id)??v))
+   .concat(old.filter(v=>v.id!=='life'&&!defaults.categories.some(x=>x.id===v.id)))}
+ }
+ return {...c,plans:c.plans??structuredClone(defaultPlans),
+  exercise:{...coachDefaults,since:get('coachSince',null,db),...c.exercise}}
 }
-export function state(){
+export function state(db=writable()){
  const {rows,config,revision}=db.prepare("SELECT (SELECT json_group_array(json(body)) FROM records) rows,(SELECT v FROM meta WHERE k='rules') config,(SELECT v FROM meta WHERE k='revision') revision").get()
- const list=JSON.parse(rows),settings=config?JSON.parse(config):structuredClone(defaults)
- // Early installations could contain a legacy category without a saved configuration.
- if(list.some(x=>x.cat==='life')&&!settings.categories.some(x=>x.id==='life'))settings.categories.push({id:'life',name:'生活',color:'#F28B56',cost:0})
- return {rev:Number(revision||0),config:upgrade(settings),rows:list}
+ return {rev:Number(revision||0),config:upgrade(config?JSON.parse(config):structuredClone(defaults),db),rows:JSON.parse(rows).map(legacy)}
 }
-export function need(ok,msg='请检查输入'){if(!ok)throw Error(msg)}
-function str(x,n=120){need(x==null||typeof x==='string','请输入文本');need(!x||x.length<=n,'最多 '+n+' 字');return (x||'').trim()}
-function number(x,max,min=0,int=false){need(Number.isFinite(x)&&x>=min&&x<=max&&(!int||Number.isInteger(x)),'数值范围为 '+min+' 至 '+max);return x}
-function key(k){need(typeof k==='string'&&/^[a-zA-Z][\w-]{0,60}$/.test(k)&&!Object.hasOwn(Object.prototype,k)&&k!=='hidden','编号无效');return k}
+import {need,str,number,key,legacy,clean,verify,fingerprint} from './public/records.mjs'
+export {need,clean,fingerprint}
 export function rules(c){
  c=upgrade(c)
  const f=c.exercise
@@ -38,9 +48,7 @@ export function rules(c){
  // Legacy ceiling is retained in backups but no longer limits starting or actual scores.
  for(const k in defaults.san)out.san[k]=number(c.san[k]??defaults.san[k],10000,k==='start'?-10000:0)
  for(const k of ['categories','habits']){
-  // Allow room for new built-in categories when upgrading a full list.
-  const limit=k==='categories'?50:40
-  need(Array.isArray(c[k])&&c[k].length<=limit,'最多 '+limit+' 项')
+  need(Array.isArray(c[k])&&c[k].length<=40,'最多 40 项')
   const seen=new Set()
   out[k]=c[k].map(x=>{
    const id=key(x.id),name=str(x.name,22)
@@ -50,6 +58,7 @@ export function rules(c){
   })
   if(k==='categories')need(defaults.categories.every(o=>seen.has(o.id)),'需保留基础分类')
  }
+ out.iosNine=true
  if(c.taskOrder!=null){
   need(Array.isArray(c.taskOrder),'待办顺序无效')
   out.taskOrder=c.taskOrder.map(key)
@@ -69,92 +78,8 @@ export function rules(c){
  })
  return out
 }
-export function clean(x,c,old,now=stamp()){
- const kind=x.kind
- need(['event','task','memo','birthday','count','habit','rest','joy','review'].includes(kind),'记录类型无效')
- need(!old||old.kind===kind,'请新建另一种类型的记录')
- const r={id:old?.id||'r'+randomUUID(),kind,title:str(x.title,500),note:str(x.note,30000),project:str(x.project),private:!!x.private}
- if(!['habit','rest','review'].includes(kind))need(r.title,'请填写名称或内容')
- if(['event','memo','task'].includes(kind))r.line=str(x.line)
- if(kind==='event'){
-  if(['work','break'].includes(x.shiftMode))r.shiftMode=x.shiftMode
-  need(validStamp(x.start),'开始日期或时间不正确')
-  if(x.excludeFocus)r.excludeFocus=true
-  if(x.focusId||old?.focusId){
-   r.focusId=key(old?.focusId||x.focusId)
-   r.focusMs=number(old?.focusMs??x.focusMs,366*86400000,1,true)
-   if(old?.focusLink||x.focusLink)r.focusLink=key(old?.focusLink||x.focusLink)
-   r.private=true
-  }
-  r.cat=c.categories.find(o=>o.id===x.cat)?.id||'study'
-  r.start=x.start;r.running=!!x.running;r.allDay=!!x.allDay;r.win=!!x.win
-  if(r.running){
-   need(!r.allDay&&x.start<=now,'计时须从现在或过去开始')
-   r.end=null
-  }else{
-   need(validStamp(x.end)&&x.end>r.start,'结束时间需要晚于开始时间')
-   need(diff(x.end,r.start)<=1440*366,'一次活动最多记录 366 天')
-   r.end=x.end
-  }
-  r.day=x.start.slice(0,10)
-  if(x.training||old?.training){
-   const t=x.training||old.training
-   need(Object.hasOwn(activities,t.type)&&!r.allDay&&!r.running&&r.end<=now&&diff(r.end,r.start)<=1440,'请选择运动类型，结束时间不能晚于现在，时长最多 24 小时')
-   r.training={type:t.type,kg:t.kg==null?null:number(t.kg,600,1),met:number(t.met,30,1)}
-   r.private=true;r.cat='sport';r.win=false
-  }
-  if(x.importRef||old?.importRef){
-   r.private=true;r.importRef=str(x.importRef||old.importRef,64);need(/^[a-f0-9]{64}$/.test(r.importRef))
-  }
-  if(x.taskId)r.taskId=key(x.taskId)
- }else if(kind==='birthday'){
-  r.month=number(x.month,12,1,true);r.num=number(x.num,x.lunar?30:31,1,true)
-  r.lunar=!!x.lunar;r.leap=r.lunar&&!!x.leap
-  need(x.lunar||validDay('2000-'+String(x.month).padStart(2,0)+'-'+String(x.num).padStart(2,0)),'请检查生日月份和日期')
-  r.private=true
- }else{
-  r.day=x.day||''
-  need((kind==='task'&&!r.day)||validDay(r.day),'请设置日期')
-  if(kind==='task'){
-   r.priority=Object.hasOwn(priorities,x.priority)?x.priority:'normal'
-   r.span=Object.hasOwn(spans,x.span)?x.span:'single'
-   r.active=!!x.active;r.done=x.done===true?(old?.done||today()):x.done||''
-   need(!r.done||validDay(r.done),'完成日期不正确')
-  }else if(kind==='joy'){
-   need(Object.hasOwn(joys,x.tag),'请选择快乐类型');r.tag=x.tag;r.mult=number(x.mult??1,100)
-   need(validTime(x.at),'请填写时间')
-  }else if(kind==='rest'){
-   need(r.day<=today(),'请勿提前打卡');r.private=true
-  }else if(kind==='habit'){
-   need(r.day<=today(),'请勿提前打卡')
-   need(c.habits.some(h=>h.id===x.habit),'未找到习惯');r.habit=x.habit
-  }else if(kind==='review'){need(['day','week','month','year'].includes(x.view));r.view=x.view;r.private=true}
- }
- if(x.at){need(validTime(x.at));r.at=x.at}
- if(['task','count','birthday','event'].includes(kind)){
-  r.remind=!!x.remind
-  need(!r.remind||r.day||kind==='birthday','提醒需要日期')
-  r.lead=number(x.lead??0,525600,0,true)
- }
- return r
-}
-function verify(rows,c){
- need(new Set(rows.map(x=>x.id)).size===rows.length,'重复编号')
- need(rows.filter(x=>x.running).length<=1,'已有计时，请先暂停或结束')
- const sessions=rows.filter(x=>x.training).sort((a,b)=>a.start.localeCompare(b.start))
- for(let i=1;i<sessions.length;i++)need(sessions[i].start>=sessions[i-1].end,'这段时间已有运动记录，请调整起止时间')
- const ticks=new Set()
- for(const x of rows){
-  need(c.categories.some(k=>k.id===x.cat)||x.kind!=='event','请保留已用的分类')
-  if(x.kind==='habit'||x.kind==='rest'||x.kind==='review'){
-   const k=x.kind+':'+(x.habit||x.view||'')+':'+x.day
-   need(!ticks.has(k),'这一天已有同一条记录');ticks.add(k)
-   if(x.habit)need(c.habits.some(k=>k.id===x.habit),'仍有习惯记录')
-  }
- }
-}
-export const fingerprint=r=>JSON.stringify(r.kind==='event'?[r.kind,r.start,r.end,r.title]:[r.kind,r.day,r.title,r.at,r.project,r.line,r.tag,r.habit,r.view,r.month,r.num])
 function tx(fn){
+ const db=writable()
  db.exec('BEGIN IMMEDIATE')
  try{const v=fn();db.exec('COMMIT');return v}catch(e){db.exec('ROLLBACK');throw e}
 }
@@ -166,6 +91,7 @@ export function backup(s=state(),prefix='手动'){
  return file
 }
 function save(s,changed,deleted,c,origin){
+ const db=writable()
  const old=new Map(s.rows.map(x=>[x.id,x])),a=new Map(old)
  for(const id of deleted){need(a.has(id),'记录已不存在');a.delete(id)}
  for(const r of changed)a.set(r.id,r)
@@ -181,8 +107,9 @@ function save(s,changed,deleted,c,origin){
  set('rules',c);set('revision',s.rev+1)
  return {rev:s.rev+1,ids:changed.map(x=>x.id),removed:deleted.length}
 }
-export function commit(input,origin='本机',before){
+export function commit(input,origin='本机',before,insertIds=new Set()){
  return tx(()=>{
+  const db=writable()
   const req=input.requestId?str(input.requestId,120):null
   const hash=createHash('sha256').update(JSON.stringify(input)).digest('hex')
   if(req){
@@ -194,7 +121,7 @@ export function commit(input,origin='本机',before){
   if(before)before(s)
   if(input.undo){
    const u=get('undo');need(u,'暂无可撤销的操作')
-   const res=save(s,u.prev,u.add,upgrade(u.config),origin)
+   const res=save(s,u.prev.map(legacy),u.add,upgrade(u.config),origin)
    set('undo',null)
    return res
   }
@@ -205,9 +132,10 @@ export function commit(input,origin='本机',before){
   let skipped=0
   for(const item of items){
    const old=item.id?s.rows.find(r=>r.id===item.id):null
-   need(!item.id||old,'找不到原记录')
+   need(!item.id||old||insertIds.has(item.id),'找不到原记录')
    const smart=!old&&!item.line&&!(item.kind==='event'&&!item.project&&focusMatch(item,c.plans))&&item.autoLine!==false&&['event','task','memo'].includes(item.kind)&&!item.training&&!item.importRef&&!item.shiftMode&&!item.allDay&&(!item.cat||['study','work'].includes(item.cat))
-   const r=clean(smart?{...item,...classify(item,s.rows)}:item,c,old)
+   const r=clean(smart&&!insertIds.has(item.id)?{...item,...classify(item,s.rows)}:item,c,old)
+   if(!old&&insertIds.has(item.id))r.id=key(item.id)
    if(input.dedupe&&!old&&(keys.has(fingerprint(r))||r.importRef&&references.has(r.importRef))){skipped++;continue}
    if(r.importRef)references.add(r.importRef)
    keys.add(fingerprint(r))
@@ -291,4 +219,109 @@ export function finishDue(now=Date.now()){
  if(!f?.target||f.live==null||focusTime(f,now).due>now)return false
  focusAction({op:'stop',seq:get('focusSeq',0)},now)
  return true
+}
+
+// Try SQLite's normal read-only transaction first. A restricted Windows process can
+// read all three files yet cannot map the WAL index with the flags SQLite requests.
+export function openAssistantReader(){
+ let db
+ try{
+  db=new DatabaseSync(databaseFile,{readOnly:true,timeout:1200})
+  db.exec('PRAGMA query_only=ON; PRAGMA temp_store=MEMORY; BEGIN')
+  db.prepare('SELECT 1 FROM meta LIMIT 1').get()
+  return db
+ }catch(e){
+  db?.close()
+  if(e.code!=='ERR_SQLITE_ERROR'||![8,14].includes(e.errcode&255)||process.platform!=='win32')throw e
+  return readCommittedImage()
+ }
+}
+
+// Windows x64 only. Never read unlocked bytes as an independent SQLite database:
+// check both index headers, the entire committed WAL prefix and its final checksum.
+// https://sqlite.org/walformat.html and https://sqlite.org/fileformat2.html#walformat
+const unstable='数据库正在切换或校验未通过。请打开开源版后重试。'
+function prefix(file,length,optional=false){
+ let fd
+ try{
+  fd=fs.openSync(file,'r')
+  const size=fs.fstatSync(fd).size
+  if(optional&&!size)return Buffer.alloc(0)
+  const n=length??size
+  need(n<=128*1024*1024&&n<=size,unstable)
+  const bytes=Buffer.alloc(n)
+  for(let pos=0;pos<n;){
+   const taken=fs.readSync(fd,bytes,pos,n-pos,pos)
+   need(taken>0,unstable)
+   pos+=taken
+  }
+  return bytes
+ }catch(e){
+  if(optional&&e.code==='ENOENT')return Buffer.alloc(0)
+  throw e
+ }finally{if(fd!==undefined)fs.closeSync(fd)}
+}
+function walChecksum(b,start,end,big=false,a=0,c=0){
+ const read=big?b.readUInt32BE.bind(b):b.readUInt32LE.bind(b)
+ for(let i=start;i<end;i+=8){
+  a=(a+read(i)+c)>>>0
+  c=(c+read(i+4)+a)>>>0
+ }
+ return [a,c]
+}
+function indexHeader(){
+ const h=prefix(databaseFile+'-shm',96,true)
+ if(h.length){
+  need(h.subarray(0,48).equals(h.subarray(48))&&h.readUInt32LE(0)===3007000&&h[12]===1,unstable)
+  const [a,b]=walChecksum(h,0,40)
+  need(a===h.readUInt32LE(40)&&b===h.readUInt32LE(44),unstable)
+ }
+ return h
+}
+function applyCommittedFrames(main,h){
+ const frames=h.length?h.readUInt32LE(16):0
+ if(!frames){
+  need(!fs.statSync(databaseFile+'-wal',{throwIfNoEntry:false})?.size,unstable)
+  return main
+ }
+ const page=h.readUInt16LE(14)===1?65536:h.readUInt16LE(14)
+ const count=h.readUInt32LE(20)
+ need(page>=512&&page<=65536&&(page&(page-1))===0&&count>0&&page*count<=128*1024*1024,unstable)
+ const wal=prefix(databaseFile+'-wal',32+frames*(24+page))
+ const magic=wal.readUInt32BE(0),big=magic===0x377f0683
+ need((big||magic===0x377f0682)&&wal.readUInt32BE(4)===3007000&&wal.readUInt32BE(8)===page,unstable)
+ const salt=h.subarray(32,40)
+ need(salt.equals(wal.subarray(16,24)),unstable)
+ let [a,b]=walChecksum(wal,0,24,big)
+ need(a===wal.readUInt32BE(24)&&b===wal.readUInt32BE(28),unstable)
+ const image=Buffer.alloc(count*page)
+ main.copy(image)
+ for(let offset=32;offset<wal.length;offset+=24+page){
+  const pg=wal.readUInt32BE(offset),end=offset+24+page
+  need(pg>0&&salt.equals(wal.subarray(offset+8,offset+16)),unstable)
+  const head=walChecksum(wal,offset,offset+8,big,a,b)
+  const checksum=walChecksum(wal,offset+24,end,big,...head)
+  a=checksum[0];b=checksum[1]
+  need(a===wal.readUInt32BE(offset+16)&&b===wal.readUInt32BE(offset+20),unstable)
+  if(end===wal.length)need(wal.readUInt32BE(offset+4)===count,unstable)
+  if(pg<=count)wal.copy(image,(pg-1)*page,offset+24,end)
+ }
+ need(a===h.readUInt32LE(24)&&b===h.readUInt32LE(28),unstable)
+ return image
+}
+export function readCommittedImage(){
+ const h=indexHeader()
+ const main=prefix(databaseFile)
+ need(main.length>=100&&main.toString('ascii',0,16)==='SQLite format 3\0'&&main[18]===2&&main[19]===2,unstable)
+ const image=applyCommittedFrames(main,h)
+ need(h.equals(indexHeader())&&main.equals(prefix(databaseFile))&&h.equals(indexHeader()),unstable)
+ // sqlite3_deserialize requires rollback format in the private in-memory image.
+ image[18]=image[19]=1
+ const db=new DatabaseSync(':memory:')
+ try{
+  db.deserialize(image)
+  db.exec('PRAGMA query_only=ON; PRAGMA temp_store=MEMORY; PRAGMA trusted_schema=OFF')
+  need(db.prepare('PRAGMA quick_check(1)').get().quick_check==='ok',unstable)
+  return db
+ }catch(e){db.close();throw e}
 }

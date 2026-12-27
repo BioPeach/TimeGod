@@ -63,7 +63,12 @@ export const defaults = {
  san:{start:80,ceiling:100,food:5,view:6,joy:5,win:10,task:2},
  habits:[{id:'fitness',name:'健身',target:3,color:'#805DE8'},{id:'read',name:'阅读',target:5,color:'#299AD7'}]
 }
-export const joys={food:'吃到美食',view:'遇见美景',win:'工作成果',joy:'小确幸'}
+export const joys={food:'吃到美食',view:'遇见美景',win:'工作成果',joy:'小确幸',bad:'糟心事'}
+export const validDeduction=n=>Number.isFinite(n)&&n>=0.1&&n<=10000&&Number.isInteger(n*10)
+export function joyDelta(r,config){
+ if(r.tag==='bad')return validDeduction(r.deduct)?-r.deduct:null
+ return config.san[r.tag]*r.mult
+}
 export const validDay = d=>typeof d==='string'&&/^(19|20|21)\d\d-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().startsWith(d)
 export const validTime = t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t)
 export const validStamp = s=>typeof s==='string'&&s.length===16&&s[10]==='T'&&validDay(s.slice(0,10))&&validTime(s.slice(11))
@@ -116,7 +121,7 @@ export function summary(rows,a,b,now=stamp()){
  const inRange=d=>d>=a&&d<b
  return {slices,cats,daily,projects:[...projects].sort((x,y)=>y[1]-x[1]),total,
   done:rows.filter(r=>r.kind==='task'&&inRange(r.done)).length,
-  moments:rows.filter(r=>r.kind==='joy'&&inRange(r.day)&&r.day+'T'+r.at<=now).length}
+  moments:rows.filter(r=>r.kind==='joy'&&r.tag!=='bad'&&inRange(r.day)&&r.day+'T'+r.at<=now).length}
 }
 const confidential=row=>row.private||row.importRef||row.focusId||row.training
 const reasonFor=(row,group)=>confidential(row)?'私人记录':group
@@ -132,7 +137,11 @@ export function san(rows,config,d,now=stamp(),exercise=null){
   if(rate)items.push({id:r.id,title:r.title,at:hm(at),detail:hm(at)+'–'+hm(to)+' · '+dur(m)+' × '+(rate>0?'+':'')+rate+' 分/时',delta:rate*m/60,reason:reasonFor(r,category)})
  }
  for(const r of rows){
-  if(r.kind==='joy'&&r.day===d&&d+'T'+r.at<=now)items.push({id:r.id,title:r.title,at:r.at,reason:reasonFor(r,'快乐记录'),detail:joys[r.tag]+' · '+r.mult+' 倍',delta:config.san[r.tag]*r.mult})
+  if(r.kind==='joy'&&r.day===d&&d+'T'+r.at<=now){
+   const bad=r.tag==='bad',delta=joyDelta(r,config)
+   if(delta!==null)items.push({id:r.id,title:r.title,at:r.at,reason:reasonFor(r,bad?joys.bad:'快乐记录'),
+    detail:joys[r.tag]+' · '+(bad?'扣 '+r.deduct+' 分':r.mult+' 倍'),delta})
+  }
   if(r.kind==='task'&&r.done===d&&task)items.push({id:r.id,title:r.title,at:'',reason:reasonFor(r,'完成待办'),detail:'完成待办',delta:task})
   if(r.kind==='event'&&r.win&&!r.running&&r.end<=now&&r.end.slice(0,10)===d)items.push({id:r.id,title:r.title,at:r.end.slice(11),reason:reasonFor(r,'工作成果'),detail:'工作成果',delta:config.san.win})
  }
@@ -190,6 +199,7 @@ export function sanOverview(rows,config,a,b,now=stamp(),slices=timeline(rows,a,b
  return {points,avg:mean(entries),count:entries.length,high:entries.length?Math.max(...entries.map(p=>p.value)):null,low:entries.length?Math.min(...entries.map(p=>p.value)):null}
 }
 export function birthday(r,year,lunar=globalThis.Lunar){
+ if(r.birthYear&&year<r.birthYear)return null
  if(!r.lunar){
   const day=year+'-'+pad(r.month)+'-'+pad(r.num)
   return validDay(day)?day:null

@@ -1,0 +1,57 @@
+#body>.gate{max-height:100%;overflow-y:auto;overscroll-behavior:contain;width:min(390px,100%);padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+.gate>*{flex-shrink:0;max-width:100%}
+.gate #openInApp{display:block;text-decoration:none;background:var(--violet);color:white;padding:10px 17px;border-radius:11px}
+.gate .iosSetup{text-align:left;width:100%;overflow-wrap:anywhere}
+.catIcons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.catIcons img{width:100%;display:block;border-radius:21%;-webkit-touch-callout:default;user-select:auto}
+.pocketBox .stack{gap:12px}.pocketBox .field{min-width:0;flex:1}.pocketBox p{margin:0}
+.widgetFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+.widgetOpt{background:var(--paper);border-radius:16px;border:1px solid var(--line);display:grid;gap:13px;min-width:0;padding:12px}
+.widgetOpt .stack,.widgetOpt select,.widgetOpt input{min-width:0;width:100%;max-width:100%}
+.widgetOpt input[type=checkbox]{width:auto}
+.widgetOpt .widgetTop{display:grid;gap:9px;min-width:0}
+.wpreview{height:192px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(140deg,#276a97,#7fa9c7 45%,#d2e6df 72%,#9eb9d9);overflow:hidden}
+.wArt{display:block;background:transparent;filter:drop-shadow(0 3px 7px #16244115);border-radius:10%;width:92%;max-height:90%}
+.wArt.small{max-width:141px;border-radius:20%}
+.wArt.medium{border-radius:9% / 19%}
+.wArt.large{max-width:165px}
+.widgetOpt .wOpacity{font-size:.95em;color:var(--sub);display:grid;gap:3px}
+.wOpacity output{color:var(--strong);font-weight:650;font-variant-numeric:tabular-nums}
+.wOpacity input[type=range]{width:100%;accent-color:var(--primary);height:22px;margin:0}
+.widgetOpt .pickPhoto{display:flex;align-items:center;justify-content:center;gap:5px;background:var(--bg);color:var(--strong);padding:10px;border:1px dashed var(--violet);border-radius:9px;cursor:pointer;position:relative}
+.widgetOpt .pickPhoto input{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%}
+.wPhoto small{word-break:break-word}
+.widgetOpt .field span{color:var(--sub)}
+.widgetOpt input[type=color]{padding:4px;height:38px}
+.widgetOpt .widgetControls,.widgetOpt .wDate{gap:10px}
+@media(max-width:940px){
+ .widgetFields{grid-template-columns:1fr}
+ .widgetOpt{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:11px}
+ .widgetOpt .widgetTop{grid-column:1/-1;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:18px}
+ .widgetControls{grid-column:2}
+ .wpreview{align-self:start;height:auto;min-height:148px;aspect-ratio:1.02;width:100%}
+ .wArt.large{max-width:88%}
+}
+.usage{display:grid;gap:6px;margin:8px 0}.usage>div{display:grid;grid-template-columns:auto 1fr auto auto;gap:9px;align-items:center;font-size:12px;padding:4px 7px}
+.usage .current{color:var(--strong);background:var(--wash);border-radius:8px}
+.usage i,.usage em{display:block;height:6px;border-radius:6px;background:var(--thin)}
+.usage em{background:var(--violet);opacity:.45}.usage .current em{opacity:1}
+.usage b:first-child{min-width:4em}.usage b:last-child{text-align:right;min-width:5em}
+.syncVersion{background:var(--paper);padding:14px;border-radius:14px;margin-top:10px;overflow-wrap:anywhere}
+.syncVersion strong{display:block;margin:3px 0}.syncVersion details{margin-top:8px;font-size:12px;color:var(--sub)}
+.iosSetup{font-size:13px}.iosSetup summary{font-weight:600;color:var(--strong);cursor:pointer;margin:6px 0}
+#bottom .localPending{position:relative}#bottom .localPending:after{position:absolute;content:'';top:5px;right:26%;border-radius:100%;width:8px;height:8px;background:#ec7944}
+#syncState{color:var(--strong)}#syncIssue:empty{display:none}.settingsPage>.flex>.segment{max-width:100%;flex-wrap:wrap}
+@media(max-width:620px){
+ .pocketBox .field input[name=days]{min-width:105px}
+ .widgetOpt{grid-template-columns:minmax(0,1fr);padding:11px}
+ .wpreview{height:195px;aspect-ratio:auto}
+ .wpreview:has(.medium){height:158px}
+ .wpreview:has(.large){height:auto;aspect-ratio:1}
+ .wArt.medium{max-width:307px}
+ .wArt.large{max-width:min(90%,288px)}
+ .widgetOpt .widgetControls{grid-column:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .widgetControls .wDate,.widgetControls .wOpacity,.widgetControls .wSolid,.widgetControls .wPhoto{grid-column:1/-1}
+ .widgetControls>.field:last-child{grid-row:1;grid-column:2}
+ .widgetControls>.field:first-of-type{grid-row:1;grid-column:1}
+}

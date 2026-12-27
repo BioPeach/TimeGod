@@ -3,12 +3,21 @@ import {fitness,fitnessReminder,activeDay,isWorkout,workoutList} from './fitness
 import {focusMatch,currentBlock,invested,focusTime,focusClock,projectSummary,eventCount,logbook,logParagraphs,logText,classify,priorities,spans,changeShift,shiftLog,groupSlices,orderedTasks,moveTaskOrder} from './projects.mjs'
 import {workDocument,downloadLog,calendarBox,previewFiles,saveFiles,showFiles,releaseFiles} from './transfer.mjs'
 import {planBatch,extractChat,prepareChat,bindHabits} from './conversation.mjs'
-import {today,stamp,shift,short,monday,weekday,pad,hm,len,mday,days,week,range,moveMonth,plus,diff,spanEvent,summary,san,sanSeries,sanOverview,joys,occasions,alerts,defaults,dur,validDay,reminderCalendar} from './core.mjs'
+import {setupFeeling} from './forms.mjs'
+import {today,stamp,shift,short,monday,weekday,pad,hm,len,mday,days,week,range,moveMonth,plus,diff,spanEvent,summary,san,sanSeries,sanOverview,joyDelta,joys,occasions,alerts,defaults,dur,validDay,reminderCalendar} from './core.mjs'
 import {$,$$,esc,ic,btn,icon,dot,check,field,select,segment,duo,area,titles,inputs,valueOf,parse} from './forms.mjs'
 import {plots,ring,hoursTable,stacked} from './charts.mjs'
+import {Phone} from './phone.mjs'
+import {openStudio} from './widget-studio.mjs'
+import {holiday,installNotices,sources} from './holidays.mjs'
+import {coverEditor,dateCard} from './cover-ui.mjs'
+import {coverName} from './covers.mjs'
+import {mergeWidget,desktopSlots} from './pocket.mjs'
+import {mobilePanel,widgetPanel,widgetValues,showWidgets,conflictContents,pairContent,estimates,installLinks,updateStatus} from './pocket-ui.mjs'
 const sheet=$('#sheet'),overlay=$('#overlay'),sidebar=$('#sidebar'),topbar=$('#top'),body=$('#body')
 const mobile=()=>matchMedia('(max-width:760px)').matches
-const phone=location.protocol==='https:'
+const phone=!!globalThis.tgIOS||location.protocol==='https:'
+const handset=phone?new Phone((op,data)=>wire(op,data)):null
 const storage=phone?localStorage:sessionStorage
 let key=storage.getItem('access')||'',s,info,cal,section='calendar',view='week',d=today(),mini=d,period='week',filter='open',setting='general'
 let review=[],indices=new Set(),origin='',skipText='',reviewScroll=0
@@ -38,16 +47,27 @@ function error(e){
  warn.textContent=text
 }
 async function api(op,data={},auth=key){
+ if(phone){
+  if(op==='state')return handset.view()
+  if(op==='save')return handset.save(data)
+  if(op==='focus'||op==='timer')return handset.live(op,data)
+ }
+ return wire(op,data,auth)
+}
+async function wire(op,data={},auth=key){
+ if(globalThis.tgIOS)return tgIOS('request',{op,data})
  let response
- try{response=await fetch('/'+op,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth},body:JSON.stringify(data)})}
+ const abort=new AbortController(),timeout=phone?setTimeout(()=>abort.abort(),8000):null
+ try{response=await fetch('/'+op,{method:'POST',signal:abort.signal,cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth},body:JSON.stringify(data)})}
  catch(e){
   if(phone)throw Error(op==='save'?'连接中断，暂时无法确认保存结果。请保留此页，恢复连接后再试。':'无法连接电脑，请检查网络和电脑上的托盘程序。')
   throw e
  }
+ finally{clearTimeout(timeout)}
  const val=await response.json()
  if(op==='state'&&val.clock)clockDelta=val.clock-Date.now()
  if(!response.ok){
-  if(response.status===401&&op!=='pair'){key='';storage.removeItem('access');gate()}
+  if(response.status===401&&op!=='pair'&&!phone){key='';storage.removeItem('access');gate()}
   throw Object.assign(Error(val.error||'操作未完成'),{status:response.status})
  }
  return val
@@ -56,29 +76,103 @@ function gate(){
  rail.hidden=true
  sheet.close();overlay.close();clearInterval(timerId);s=null;sidebar.innerHTML=topbar.innerHTML=$('#bottom').innerHTML=''
  sidebar.hidden=true
+ if(handset?.native){
+  body.innerHTML='<div class="gate stack"><img width="80" src="/icon.png"><h2>掌控时间的神</h2><p>请在电脑「设置与连接 → 手机与同步」选择 iPhone 配对，用相机扫码后打开 TimeGod。</p>'+btn('retryPhone','重新连接','','primary')+'</div>'
+  return
+ }
  body.innerHTML=`<div class="gate stack"><img width="62" src="/icon.png"><h2>掌控时间的神</h2>${phone?'<p>电脑端打开「设置与连接 → 手机与同步」，输入 5 分钟内有效的配对码。</p>'+field('code','配对码','','text','inputmode="numeric" maxlength="8" autocomplete="off"')+btn('connect','连接这台电脑','smartphone','primary'):'<p>请从应用图标或系统托盘重新打开本地窗口。</p>'}</div>`
+ if(phone)$('.gate').insertAdjacentHTML('beforeend','<small>Safari 点分享 → 添加到主屏幕，可从猫神图标进入。</small>'+installLinks())
 }
 async function start(){
- const ticket=new URLSearchParams(location.hash.slice(1)).get('desk')
+ if(phone&&!handset.native&&location.search==='?install=ios'){
+  location.replace('/iphone.html')
+  return
+ }
+ if(phone&&!handset.native&&/^#ios=[\w-]{43}$/.test(location.hash)){
+  const ticket=location.hash.slice(5)
+  history.replaceState(null,'','/')
+  gate()
+  $('.gate').innerHTML='<img width="88" src="/apple-touch-icon.png"><h2>连接 iPhone</h2><p>确认这是你刚刚在电脑上生成的二维码。脚本名称应为 TimeGod。</p><a class="primary" id="openInApp">用 Scriptable 打开</a>'+installLinks()
+  $('#openInApp').href='scriptable:///run/TimeGod?host='+encodeURIComponent(location.host)+'&ticket='+ticket
+  return
+ }
+ const ticket=!phone&&new URLSearchParams(location.hash.slice(1)).get('desk')
  if(ticket){history.replaceState(null,'','/');key=(await api('desktop',{},ticket)).key}
+ if(handset?.native)key='native'
  if(!key)return gate()
  storage.setItem('access',key)
- s=await api('state');sidebar.hidden=false
+ s=phone?await handset.open():await api('state');sidebar.hidden=false
 
  render()
  clearInterval(timerId)
  timerId=setInterval(poll,4800)
+ if(phone){
+  const forced=location.hash==='#sync'||globalThis.tgScanned
+  if(location.hash==='#sync')history.replaceState(null,'','/')
+  setTimeout(()=>phonePoll(!!forced,true).catch(error),100)
+ }
+}
+let syncing=false,conflictShown='',qrTimer,themeUpdate
+window.addEventListener('timegod-theme',()=>{
+ clearTimeout(themeUpdate)
+ if(handset?.native)return showWidgets(handset.cache.prefs.widgets,true)
+ if(!phone&&key)themeUpdate=setTimeout(()=>api('widgetTheme',{theme:document.documentElement.style.getPropertyValue('--primary')}).catch(error),240)
+})
+const phoneBlocked=()=>sheet.open||overlay.open||working||railHeld||taskDrag||dragging||$('.fc-event-dragging')||$('input:focus,textarea:focus,select:focus')
+function promptConflict(){
+ const c=handset.cache,x=c.conflicts[0]
+ if(!x)return
+ conflictShown=x.id
+ modal('选择保留的版本 · '+c.conflicts.length,conflictContents(c),
+  btn('close','稍后')+btn('conflictPick','保留电脑','','outline','computer')+(x.running?'':btn('conflictPick','保留手机','','primary','phone')))
+}
+async function phonePoll(force=false,first=false){
+ if(!s||!phone||(!force&&phoneBlocked()))return
+ if(syncing){if(force)msg('同步中，请稍候');return}
+ syncing=true
+ const before=handset.cache.stampId
+ let fail
+ try{await handset.sync(force)}
+ catch(e){fail=e}
+ finally{syncing=false}
+ if(!s)return
+ const c=handset.cache
+ if(force||!phoneBlocked()){
+  const changed=before!==c.stampId||s.rev!==c.rev||s.focusSeq!==c.focusSeq||s.now!==stamp()
+  if(changed||force){
+   s=handset.view()
+   if(section!=='settings'||force)render(true)
+  }
+  if(c.conflicts.length&&(force||first||conflictShown!==c.conflicts[0].id))promptConflict()
+  else if(!c.conflicts.length)conflictShown=''
+  if(!sheet.open&&!overlay.open){
+   const due=handset.due()
+   if(due.length){
+    modal('提醒时间到了',due.map(r=>'<p>'+esc(r.when.slice(11))+'　'+esc(r.title)+'</p>').join(''),btn('close','知道了','','primary'))
+    handset.markSeen(due)
+   }
+  }
+ }
+ updateStatus(handset)
+ if(fail&&(force||first&&handset.paused))throw fail
+ if(force&&!fail&&!c.conflicts.length)msg(handset.dirty?'部分已同步，待传 '+handset.dirty+' 条':'已与电脑同步')
+}
+if(phone){
+ window.addEventListener('online',()=>{handset.lastCheck=0;poll()})
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){handset.lastCheck=0;poll()}})
+ window.addEventListener('hashchange',()=>{if(location.hash==='#sync'&&s&&!phoneBlocked()){history.replaceState(null,'','/');phonePoll(true).catch(error)}})
 }
 async function poll(){
  if(!key||document.hidden||!s)return
+ if(phone)return phonePoll().catch(error)
  try{
   const a=await api('poll')
   if(disconnected){msg('已重新连接');disconnected=false}
   if(a.version!==s.version&&!sheet.open&&!overlay.open)return location.reload()
   if(sheet.open||overlay.open||working||railHeld||taskDrag||dragging||$('.fc-event-dragging'))return
-  if(s.focusSeq!==a.focusSeq||s.rev!==a.rev||s.now!==a.now){
+  if(s.focusSeq!==a.focusSeq||s.rev!==a.rev||s.now!==a.now||s.holidayRev!==a.holidayRev){
    const completed=s.focus&&s.focusSeq!==a.focusSeq&&s.rev!==a.rev
-   const refresh=s.rev!==a.rev||s.focusSeq!==a.focusSeq
+   const refresh=s.rev!==a.rev||s.focusSeq!==a.focusSeq||s.holidayRev!==a.holidayRev
    if(refresh){s=await api('state')}
    else s.now=a.now
    if(completed&&!s.focus){focusChoice='';msg('专注已结束，记录已保存')}
@@ -87,13 +181,16 @@ async function poll(){
  }catch{if(!disconnected&&key){msg('未连接到电脑，请检查网络和托盘服务');disconnected=true}}
 }
 async function after(text,undo=true){
- s=await api('state');dismiss();render(true);msg(text,undo)
+ s=await api('state');dismiss();render(true)
+ msg(text+(handset?.dirty?' · 手机已保存，待同步':''),undo&&!phone)
+ if(phone)setTimeout(poll,180)
 }
 async function save(items,extra={},text='已保存',rv=s.rev){
  const res=await api('save',{rev:rv,items,...extra})
  await after(text+(res.skipped?' · 跳过重复 '+res.skipped+' 条':''));return res
 }
 function dismiss(){
+ clearInterval(qrTimer)
  releaseFiles();overlay.close();sheet.close()
  overlay.innerHTML=sheet.innerHTML='';editing=null
 }
@@ -111,23 +208,41 @@ function ask(title,copy,run){
 const frame=(title,content,action='',cls='')=>`<section class="box ${cls}"><div class="flex boxtop"><h3 class="grow">${title}</h3>${action}</div>${content}</section>`
 const empty=(iconName,text,action='')=>`<div class="empty">${ic(iconName)}<p>${text}</p>${action}</div>`
 const tag=(content,cls='')=>`<span class="pill ${cls}">${content}</span>`
+function holidayMark(day,long=false){
+ const h=holiday(day)
+ if(!h)return ''
+ return `<i class="cnDay ${h.work?'cnWork':''}" title="${esc(h.label+' · '+h.number)}" aria-label="${esc(h.label)}">${h.mark}</i>${long?'<em class="cnName">'+esc(h.name)+'</em>':''}`
+}
 function miniCalendar(){
  const a=monday(mini.slice(0,7)+'-01'),[lo,hi]=windowDays(),marks=new Set(s.rows.map(r=>r.day))
  const count=len(a,moveMonth(mini.slice(0,7)+'-01',1))>35?42:35
- return `<div class="mini"><div class="flex"><strong class="grow">${mini.slice(0,4)} 年 ${+mini.slice(5,7)} 月</strong>${icon('mini','chevron-left','上个月','-1')}${icon('mini','chevron-right','下个月','1')}</div><div class="mgrid">${week.map(x=>'<span>'+x+'</span>').join('')}${days(a,shift(a,count)).map(q=>btn('date',+q.slice(8),'',[q===d?'on':'',q===today()?'now':'',q>=lo&&q<hi?'sel':'',q.slice(0,7)!==mini.slice(0,7)?'dim':'',marks.has(q)?'has':''].join(' '),q,q)).join('')}</div></div>`
+ return `<div class="mini"><div class="flex"><strong class="grow">${mini.slice(0,4)} 年 ${+mini.slice(5,7)} 月</strong>${icon('mini','chevron-left','上个月','-1')}${icon('mini','chevron-right','下个月','1')}</div><div class="mgrid">${week.map(x=>'<span>'+x+'</span>').join('')}${days(a,shift(a,count)).map(q=>btn('date',+q.slice(8)+holidayMark(q),'',[q===d?'on':'',q===today()?'now':'',q>=lo&&q<hi?'sel':'',q.slice(0,7)!==mini.slice(0,7)?'dim':'',marks.has(q)?'has':''].join(' '),q,q+(holiday(q)?' '+holiday(q).label:''))).join('')}</div></div>`
 }
 function side(){
  const data=san(s.rows,s.config,today()),nt=rows('task').filter(r=>!r.done).length
  const m=sanMood(data.value)
+ const dynamic=!phone&&info?.widgets?.dynamic!==false
+ const link=document.querySelector('link[rel="icon"]')
+ if(link){
+  const ico=!phone&&s.version!=='1.3.3'
+  const url=ico?'/taskbar-'+(dynamic?m.i:7)+'.ico?v=134':phone?'/apple-touch-icon.png':dynamic?m.cat:'/icon.png?v=cat12'
+  if(link.getAttribute('href')!==url){
+   link.type=ico?'image/x-icon':phone||!dynamic?'image/png':'image/svg+xml'
+   link.setAttribute('sizes',ico?'16x16 20x20 24x24 28x28 30x30 32x32 36x36 40x40 42x42 44x44 48x48 56x56 60x60 64x64 72x72 80x80 96x96':'any')
+   link.href=url
+  }
+ }
  document.documentElement.style.setProperty('--cat-art','url("'+m.cat+'")')
  const item=([id,i,t])=>btn('nav','<span>'+t+'</span>'+(id==='tasks'&&nt?'<b class="badge">'+nt+'</b>':''),i,'sideitem '+(id===section?'active':''),id)
  sidebar.innerHTML=`<div class="brand"><img src="${m.cat}" alt="${m.name}的猫神">掌控时间的神</div>${btn('create','新建记录 <kbd>N</kbd>','plus','primary create')}${miniCalendar()}${nav.slice(0,5).map(item).join('')}<div class="navlabel">我的生活</div>${nav.slice(5,-1).map(item).join('')}<div class="grow"></div><button class="sancard" data-act="nav" data-id="san" data-tier="${m.i}" style="${moodStyle(m)}" title="今日 SAN ${data.value} · ${m.name}">${moodFace(m)}<span><small>今日 SAN · ${m.name}</small><strong>${data.value}</strong><span class="sanScale"><i style="left:${Math.max(0,Math.min(100,(data.value+40)/1.8))}%"></i></span></span></button>${item(nav.at(-1))}`
  $('#bottom').innerHTML=[...nav.slice(0,3),nav[3],['menu','menu','更多']].map(([id,i,t])=>btn(id==='menu'?'menu':'nav',t,i,id===section?'active':'',id)).join('')
+ if(phone)updateStatus(handset)
 }
 const navArrows=()=>`<div class="navarrows">${icon('step','chevron-left','上一段','-1')+btn('today','今天','','outline')+icon('step','chevron-right','下一段','1')}</div>`
 let coachDay=''
 function render(keep=false,top=null){
  if(!s)return
+ installNotices(s.holidays)
  const scroll=$('.scroll')?.scrollTop||0,calY=getTop()
  const opened=new Map()
  const remember=keep&&['logs','focus','review','tasks','san'].includes(section)
@@ -153,6 +268,7 @@ function render(keep=false,top=null){
  else{
   const pages={focus:focusView,logs:logsView,tasks:tasksView,review:reviewView,san:sanView,habits:habitsView,fitness:fitnessView,anniv:annivView,settings:settingsView}
   body.innerHTML='<div class="scroll"><div class="container stack '+section+'Page">'+pages[section]()+'</div></div>'
+  if(section==='settings'&&$('.widgetFields'))showWidgets(phone?handset.cache.prefs.widgets:info.widgets,false,s.rows,s.config)
   if(remember)for(const el of $$('details',body))if(opened.has(detailID(el)))el.open=opened.get(detailID(el))
   const allDays=$('[data-act=openDays]',body)
   if(allDays&&!$('details:not([open])',allDays.closest('section')))allDays.textContent='全部收起'
@@ -166,7 +282,7 @@ function lunar(d){
  return x.getDay()===1?x.getMonthInChinese()+'月':x.getDayInChinese()
 }
 const fdate=date=>date.toISOString().slice(0,10)
-const daytitle=(date,isMonth)=>`<div class="dayhead ${date===today()?'isnow':''}"><span>${isMonth?'':'<strong>'+ +date.slice(8)+'</strong>'}周${week[weekday(date)]}</span>${isMonth?'':'<small>'+lunar(date)+'</small>'}</div>`
+const daytitle=(date,isMonth)=>`<div class="dayhead ${date===today()?'isnow':''}"><span>${isMonth?'':'<strong>'+ +date.slice(8)+'</strong>'}周${week[weekday(date)]}${isMonth?'':holidayMark(date,true)}</span>${isMonth?'':'<small>'+lunar(date)+'</small>'}</div>`
 const quickTimer=()=>running()?btn('timerInfo','<span class="cut">'+esc(running().title.slice(0,12))+' · '+dur(Math.max(0,diff(stamp(),running().start)))+'</span>','pause','timer','',running().title):btn('new','开始计时','play','timer','timer')
 function calendarItems(a,b){
  const links=new Map()
@@ -187,7 +303,7 @@ function calendarItems(a,b){
     // Tasks are deadlines, never work time.
     const timed=r.kind==='task'&&r.at
     const start=timed?day+'T'+r.at:day
-    events.push({id:r.id,start,end:timed?plus(start,20):undefined,title:(r.kind==='birthday'?'生日 · ':r.kind==='task'?'待办 · ':r.kind==='joy'?'快乐 · ':'')+r.title,allDay:!timed,editable:false,extendedProps:{r,c:r.kind==='task'?'#F4933B':'#E76D94',tiny:true}})
+    events.push({id:r.id,start,end:timed?plus(start,20):undefined,title:(r.kind==='birthday'?'生日 · ':r.kind==='task'?'待办 · ':r.kind==='joy'?(r.tag==='bad'?'糟心事 · ':'快乐 · '):'')+r.title,allDay:!timed,editable:false,extendedProps:{r,c:r.kind==='task'?'#F4933B':r.tag==='bad'?'#627aa4':'#E76D94',tiny:true}})
    }
   }
  }
@@ -285,7 +401,7 @@ function calendar(y,passes=0){
   selectable:true,selectMirror:true,selectMinDistance:6,editable:true,eventResizableFromStart:true,slotEventOverlap:false,dayMaxEvents:3,moreLinkText:n=>'另 '+n+' 条',eventMinHeight:minHeight,
   longPressDelay:340,selectLongPressDelay:340,eventLongPressDelay:340,
   dayHeaderContent:x=>({html:daytitle(fdate(x.date),month)}),
-  dayCellContent:x=>({html:month?x.date.getUTCDate()+'<small>'+lunar(fdate(x.date))+'</small>':''}),
+  dayCellContent:x=>({html:month?x.date.getUTCDate()+holidayMark(fdate(x.date))+'<small>'+esc(holiday(fdate(x.date))?.name||lunar(fdate(x.date)))+'</small>':''}),
   eventDidMount:x=>{
    x.el.style.setProperty('--c',x.event.extendedProps.c||'#7552df')
    x.el.title=x.event.title
@@ -370,8 +486,8 @@ function dateBar(v='day'){
 }
 const createBtn=(k,title,cls='soft')=>btn('new',title||titles[k],'plus',cls,k)
 function lineRow(r){
- const sub=[r.day,desc(r),r.project,r.line].filter(Boolean).join(' · ')
- return `<button class="row record" data-act="edit" data-id="${r.id}">${r.cat?dot(cat(r.cat).color):ic(({task:'list-todo',memo:'notebook-pen',joy:'smile',count:'flag',birthday:'cake'})[r.kind]||'calendar-days')}<span class="grow"><b>${esc(r.title)}</b><small>${esc(sub)}</small>${r.note?'<span class="notetext">'+esc(r.note)+'</span>':''}</span>${r.private?ic('lock-keyhole'):''}${ic('chevron-right')}</button>`
+ const sub=[r.day,desc(r),r.kind==='joy'?joys[r.tag]+' '+signedMood(joyDelta(r,s.config))+' SAN':'',r.project,r.line].filter(Boolean).join(' · ')
+ return `<button class="row record" data-act="edit" data-id="${r.id}">${r.cat?dot(cat(r.cat).color):ic(({task:'list-todo',memo:'notebook-pen',joy:r.tag==='bad'?'heart':'smile',count:'flag',birthday:'cake'})[r.kind]||'calendar-days')}<span class="grow"><b>${esc(r.title)}</b><small>${esc(sub)}</small>${r.note?'<span class="notetext">'+esc(r.note)+'</span>':''}</span>${r.private?ic('lock-keyhole'):''}${ic('chevron-right')}</button>`
 }
 let logMode='week',logCats=localStorage.getItem('logCats')?.split(',').filter(Boolean)??['study','work','create','english']
 const makeBook=(mode=logMode,priv=true,notes=true,day=d)=>logbook(s.rows,s.config,...range(day,mode==='day'?'day':'week'),logCats,stamp(),priv,notes)
@@ -803,12 +919,12 @@ function sanTrend(points){
 function sanView(){
  const a=san(s.rows,s.config,d),m=sanMood(a.value),series=sanSeries(s.rows,s.config,shift(d,-6))
  const list=rows('joy').filter(r=>r.day===d)
- return `<div class="flex wrap">${dateBar()}<div class="grow"></div>${btn('rules','计分规则','sliders-horizontal','outline')}${createBtn('joy','记一件开心事','primary')}</div>
+ return `<div class="flex wrap">${dateBar()}<div class="grow"></div>${btn('rules','计分规则','sliders-horizontal','outline')}${createBtn('joy','记录心情','primary')}</div>
  <div class="twocol">${frame('当天 SAN',`<div class="sanhero" data-tier="${m.i}" style="${moodStyle(m)}"><img src="${m.cat}" alt="${m.name}的猫神"><div><strong>${a.value}</strong><div>${moodFace(m)}${m.name}</div></div></div>${metrics([['起始',a.start],['获得','+'+num(a.plus)],['消耗','−'+num(a.minus)]])}`)}
  ${frame('最近七天',sanTrend(series)+'<small>点击日期看明细。未到的日期和没有记录的日子留空。</small>')}</div>
  ${moodGuide()}
  ${joyReport(...range(d,'month'),true)}
- ${frame('快乐小记',list.map(lineRow).join('')||empty('heart','留住今天让你开心的一刻。'),'<div class="flex wrap">'+Object.entries(joys).map(([k,t])=>btn('joyTag',t,({food:'utensils',view:'mountain',win:'trophy',joy:'sparkles'})[k],'tiny soft',k)).join('')+'</div>')}
+ ${frame('心情小记',list.map(lineRow).join('')||empty('heart','开心的、糟心的，都可以记在这里。'),'<div class="flex wrap">'+Object.entries(joys).map(([k,t])=>btn('joyTag',t,({food:'utensils',view:'mountain',win:'trophy',joy:'sparkles',bad:'heart'})[k],'tiny soft',k)).join('')+'</div>')}
  ${frame('分值明细',a.items.map(x=>`<button data-act="edit" data-id="${x.id}" class="row"><span class="grow">${esc(x.title)}<small>${esc(x.detail)}</small></span><strong class="${x.delta>0?'good':'danger'}">${x.delta>0?'+':''}${num(x.delta)}</strong></button>`).join('')||'<small>暂无加减分</small>')}`
 }
 function habitsView(){
@@ -824,21 +940,22 @@ function sportEditor(r={}){
  estimate()
  editing.initial=workoutData(values('sportForm'),r)
 }
-const joyColors={food:'#e98d34',view:'#27ab97',win:'#9263d3',joy:'#df5d85'}
+const joyColors={food:'#e98d34',view:'#27ab97',win:'#9263d3',joy:'#df5d85',bad:'#627aa4'}
+const signedMood=n=>(num(n)>0?'+':'')+num(n)
 function joyReport(a,b,monthly=false){
  const moments=rows('joy').filter(x=>x.day>=a&&x.day<b&&x.day+'T'+x.at<=stamp())
  const bucket=new Map()
  for(const r of moments){if(!bucket.has(r.day))bucket.set(r.day,[]);bucket.get(r.day).push(r)}
- const total=moments.reduce((sum,r)=>sum+s.config.san[r.tag]*r.mult,0)
+ const total=moments.reduce((sum,r)=>sum+joyDelta(r,s.config),0)
  const legend=Object.entries(joys).map(([k,t])=>{
   const group=moments.filter(x=>x.tag===k)
-  return `<details class="joyGroup"><summary>${dot(joyColors[k])} ${t}　<b>${group.length}</b><small>　+${num(group.reduce((n,x)=>n+x.mult*s.config.san[k],0))}</small></summary>${group.map(lineRow).join('')||'<small>这段时间暂时没有记录</small>'}</details>`
+  return `<details class="joyGroup"><summary>${dot(joyColors[k])} ${t}　<b>${group.length}</b><small>　${signedMood(group.reduce((n,x)=>n+joyDelta(x,s.config),0))}</small></summary>${group.map(lineRow).join('')||'<small>这段时间暂时没有记录</small>'}</details>`
  }).join('')
  const month=monthly?`<div class="joyMonth">${week.map(w=>'<small>周'+w+'</small>').join('')}${'<i></i>'.repeat(weekday(a))}${days(a,b).map(day=>{
   const list=bucket.get(day)||[]
   return `<button data-act="pick" data-id="${day}" class="${day===d?'chosenDay':''} ${list.length?'hasJoy':''}" title="${esc(list.map(r=>r.title).join(' · '))}"><b>${+day.slice(-2)}</b><span>${[...new Set(list.map(x=>x.tag))].map(k=>dot(joyColors[k])).join('')}</span>${list.length?'<em>'+list.length+'</em>':''}</button>`
  }).join('')}</div>`:''
- return frame((monthly?'快乐月历 · '+a.slice(0,7):'快乐小结')+'　'+moments.length+' 件',`<div class="${monthly?'joyLayout':''}">${month}<div class="joyDetail"><b>${bucket.size} 天有快乐　+${num(total)} SAN</b>${legend}</div></div>`,monthly?icon('joyMonth','chevron-left','上个月','-1')+icon('joyMonth','chevron-right','下个月','1'):'')
+ return frame((monthly?'快乐月历 · '+a.slice(0,7):'快乐小结')+'　'+moments.length+' 件',`<div class="${monthly?'joyLayout':''}">${month}<div class="joyDetail"><b>${bucket.size} 天有记录　${signedMood(total)} SAN</b>${legend}</div></div>`,monthly?icon('joyMonth','chevron-left','上个月','-1')+icon('joyMonth','chevron-right','下个月','1'):'')
 }
 function shiftButtons(){
  const r=running(),mode=r?.shiftMode||(!r?'off':'busy')
@@ -900,24 +1017,24 @@ function reviewDetails(a,b){
  }).join('')
  return `<div class="twocol">${frame('待办回顾',`<details><summary>已完成　${completed.length} 项</summary>${completed.map(lineRow).join('')}</details><details><summary>本期安排、仍未完成　${carry.length} 项</summary>${carry.map(lineRow).join('')}</details>`)}
  ${frame('运动与习惯',`<p>${fit.length} 次训练 · ${dur(fitMinutes)}${energy.length?' · 约 '+weight+' 千卡'+(energy.length===fit.length?'':'（部分）'):''}</p>${habits}`)}</div>
- ${frame('快乐与成果',`<div class="flex wrap"><div class="grow">${Object.entries(joys).map(([k,t])=>`<details><summary>${dot(joyColors[k])} ${t} · ${rows('joy').filter(x=>within(x.day)&&x.day+'T'+x.at<=stamp()&&x.tag===k).length} 次　+${num(rows('joy').filter(x=>within(x.day)&&x.day+'T'+x.at<=stamp()&&x.tag===k).reduce((n,r)=>n+r.mult*s.config.san[k],0))} SAN</summary>${rows('joy').filter(x=>within(x.day)&&x.day+'T'+x.at<=stamp()&&x.tag===k).map(lineRow).join('')}</details>`).join('')}</div></div>`)}`
+ ${frame('心情与成果',`<div class="flex wrap"><div class="grow">${Object.entries(joys).map(([k,t])=>`<details><summary>${dot(joyColors[k])} ${t} · ${rows('joy').filter(x=>within(x.day)&&x.day+'T'+x.at<=stamp()&&x.tag===k).length} 次　${signedMood(rows('joy').filter(x=>within(x.day)&&x.day+'T'+x.at<=stamp()&&x.tag===k).reduce((n,r)=>n+joyDelta(r,s.config),0))} SAN</summary>${rows('joy').filter(x=>within(x.day)&&x.day+'T'+x.at<=stamp()&&x.tag===k).map(lineRow).join('')}</details>`).join('')}</div></div>`)}`
 }
 function annivView(){
  const now=today()
  const list=[...rows('count'),...rows('birthday')].map(r=>({r,day:r.kind==='count'?r.day:occasions(r,now,shift(now,365*24))[0]})).sort((a,b)=>(a.day||'z').localeCompare(b.day||'z'))
- return `<div class="flex wrap">${createBtn('birthday','记生日')}${createBtn('count','新建正 / 倒计时','primary')}</div><div class="twocol">${list.map(({r,day})=>{
-  const n=day?len(now,day):null,birth=r.kind==='birthday'
-  return frame(ic(birth?'cake':'flag')+' '+esc(r.title),`<div class="bigday">${n===null?'近期无对应日期':n===0?'就是今天':(n>0?'还有 ':'已过 ')+'<strong>'+Math.abs(n)+'</strong> 天'}</div><small>${day||''}　${birth?(r.lunar?'农历':'公历')+(r.leap?'闰':'')+r.month+'月'+r.num+'日 · 每年':''}${r.remind?(r.lead?' · 提前 '+(r.lead%1440===0?r.lead/1440+' 天':dur(r.lead))+'提醒':' · 准时提醒'):''}</small>`,icon('edit','pencil','编辑',r.id))
- }).join('')}</div>${list.length?'':empty('cake','在这里记住生日、纪念日和重要的截止日。')}`
+ return `<div class="flex wrap">${createBtn('birthday','记生日')}${createBtn('count','新建正 / 倒计时','primary')}</div><div class="dateGrid">${list.map(({r,day})=>{return dateCard(r,day,now,dur)}).join('')}</div>${list.length?'':empty('cake','在这里记住生日、纪念日和重要的截止日。')}`
 }
 function options(){
  const c=s.config
  return `<div class="stack">${frame('外观与主题色',look(san(s.rows,c,today()).value))}
+  ${frame('中国节假日与调休',`<p>「休」为国务院办公厅公布的放假日期，「班」为调休补班。普通周末和未公布日期不标记。</p>
+  <small>电脑联网时自动检查，中国政府网公布新年度通知后同步至手机。${s.holidayChecked?'上次核对 '+esc(s.holidayChecked):''}</small>
+  <div class="flex wrap">${Object.entries(sources()).reverse().map(([year,item])=>'<a class="noticeLink" href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer" title="'+esc(item.number)+'">'+year+' 年通知 ↗</a>').join('')}</div>`,phone?'':btn('holidayCheck','检查更新','refresh-cw','outline'))}
   ${frame('日历迁移','<div class="flex wrap">'+btn('calendarBox','导入 Apple 日历','upload','outline')+'</div>')}
   ${frame('时间分类与 SAN 加减分',`<p class="sub">每小时按下方分值加分或扣分，按实际分钟折算。填 0 不计分。</p><div class="stack" id="catRows">${c.categories.map(catInputs).join('')}</div><div class="flex wrap">${btn('addCat','添加分类','plus','link')}<small class="grow">更改后会重新计算历史分数。</small>${btn('saveCats','保存分类','','primary')}</div>`)}
   ${frame('运动与 SAN',`<p>${exerciseExample(c.exercise)}</p><small>每天 ${c.exercise.at} 结算。打卡后重新计算，休息日重置间隔。</small>`,btn('coachRules','设置运动计分','sliders-horizontal','outline'))}
   ${frame('SAN 计分规则',`<form id="sanRules" class="stack"><div class="duo">${Object.entries({start:'每天起始分',food:'每次美食',view:'每次美景',joy:'每次小确幸',win:'每项工作成果',task:'每完成一条待办'}).map(([k,l])=>field(k,l,c.san[k],'number','step="0.1" min="'+(k==='start'?-10000:0)+'" max="10000" required')).join('')}</div><p class="sub">每天从起始分重新计算。时间、快乐、运动和待办都会影响分数，可以低于 0 或超过 100。修改规则也会更新历史分数。</p>${moodGuide()}<div class="flex">${btn('resetSan','填入默认值','rotate-ccw','link')}<div class="grow"></div>${btn('saveSan','保存规则','','primary')}</div></form>`)}
- ${phone?frame('手机连接','<p>只保留配对授权和界面偏好，记录仅在页面内存中查看。</p>',btn('logout','解除配对','','danger')):''}</div>`
+ </div>`
 }
 function catInputs(c){
  const gain=c.cost<0
@@ -926,19 +1043,22 @@ function catInputs(c){
  ${field('cost','',Math.abs(c.cost),'number','step="0.1" min="0" max="1000" required inputmode="decimal" aria-label="每小时分值"')}<small>分 / 小时</small></div>`
 }
 function settingsView(){
- if(phone)return options()
- const bar=`<div class="flex wrap">${segment('setting',{general:'外观与计分',sync:'手机与同步',ai:'AI 助手',local:'数据与更新'},setting)}</div>`
+ if(phone)return mobilePanel(handset,san(s.rows,s.config,today()).value)+options()
+ const bar=`<div class="flex wrap">${segment('setting',{general:'外观与计分',sync:'手机与同步',widgets:'桌面组件',ai:'AI 助手',local:'数据与更新'},setting)}</div>`
  if(setting==='general')return bar+options()
  if(!info)return bar+'<small>正在读取设置…</small>'
+ if(setting==='widgets')return bar+widgetPanel(info.widgets,san(s.rows,s.config,today()).value,s.rows)
  if(setting==='sync'){
   const w=info.sync
-  return bar+frame('手机轻量模式',`<div class="stack"><p>手机直接读写电脑上的同一份数据。电脑保持开机、联网且不休眠。断开连接后无法离线保存，重新配对不会覆盖已有记录。</p>
+  return bar+frame('连接 iPhone',`<div class="stack"><p>电脑保留全部记录。手机默认保留近 14 天记录、未来的提醒，以及生日与纪念日（含封面），断网可以继续记。两端在同一局域网打开时自动同步，有冲突在手机上逐条选。</p>
+  <details><summary>首次安装和添加小组件</summary><p>① 在 iPhone 安装 Scriptable，扫「Safari 安装」码，核对电脑地址和证书。展开安装说明，复制脚本。</p><p>② 打开 Scriptable，点 ＋，粘贴并命名为 TimeGod。切到「iPhone 配对」，用相机扫码，允许本地网络及通知。</p><p>③ 长按主屏幕，添加 Scriptable 组件后编辑并选择 TimeGod。同尺寸也能显示不同内容，在每块组件的 Parameter 分别填 cat（猫神）、days（倒计时）等。</p><p>只用 Safari 也可添加到主屏幕，关闭网页后没有定时通知。使用同一个入口，切换前请先同步。</p></details>
   <p>跨网络时，电脑和手机都要安装并登录 Tailscale，加入同一私网。确认设备列表有两台设备，再重新进入本页，选择电脑的 100. 开头地址。</p>
   ${info.mobile?tag(esc(info.mobile)+' · 已配对 '+info.paired+' 台'):tag('未开放手机访问')}
   ${info.mobileError?'<small class="danger">'+esc(info.mobileError)+'</small>':''}
   ${info.addresses.length?select('address','选择电脑的私网地址',info.mobile,Object.fromEntries(info.addresses.map(a=>[a,a]))):'<small>未发现本机私网 IPv4 地址。请先连接局域网或 Tailscale，再重新进入本页。</small>'}
   <small>开启后只监听所选 IP 的 HTTPS 端口。仅在可信网络允许专用网络防火墙提示，勿做公网映射。首次访问须核实本机证书。</small>
-  <div class="flex wrap">${info.addresses.length?btn('pair','生成配对二维码','qr-code','primary'):''}${info.mobile||info.paired||info.mobileError?btn('phoneOff','关闭并撤销所有配对','','danger'):''}</div></div>`)
+  <div class="flex wrap">${info.addresses.length?btn('pair','Safari 安装','qr-code','outline','web')+btn('pair','iPhone 配对','smartphone','primary','ios')+btn('installer','更新手机脚本','download','outline'):''}${info.mobile||info.paired||info.mobileError?btn('phoneOff','关闭并撤销所有配对','','danger'):''}</div></div>`)
+  +frame('手机存储估算',estimates(info.estimate)+'<p>每台手机在自己的「设置与连接」里调整天数，互不影响。</p>')
   +frame('多台电脑 · 加密 WebDAV',`<form id="webdav" class="stack"><p>使用已有的 HTTPS 文件夹。用独立口令加密正式记录及分类，本机密钥不参与。新设备填写同一组信息。请妥善保管口令。</p>
   ${field('url','专用目录地址',w.url,'url','placeholder="https://…/TimeGod/" required')+field('user','用户名',w.user,'text','autocomplete="off" required')+duo(field('password','应用专用密码','','password','required autocomplete="new-password"'),field('pass','独立同步口令（至少 10 位）','','password','required minlength="10" autocomplete="new-password"'))}
   ${check('on','开启自动同步，每两分钟一次',w.on)}<small>${esc(w.message)} ${w.last?new Date(w.last).toLocaleString():''}</small><div class="flex wrap">${btn('davSetup','测试并保存','link','outline')}${w.url?btn('sync','立即双向同步','refresh-cw','primary')+btn('davOff','断开','','danger'):''}</div>${w.conflict?'<div class="flex wrap">'+btn('resolve','保留本机版本','','outline','local')+btn('resolve','保留远端版本','','outline','remote')+'</div>':''}</form>`)
@@ -955,7 +1075,16 @@ function settingsView(){
   +frame('可选模型 · 粘贴记录时解析',`<form id="model" class="stack"><p class="sub">仅在点击「用模型整理」或「用模型理解」并确认后，将该次粘贴文本和当前时间发送到指定的 Chat Completions 接口。请先检查文本中的私人信息。密钥由本机 Windows 账户保护。</p>${field('url','接口地址（含版本路径）',m.url,'url','placeholder="https://…/v1" required')+field('model','模型名称',m.model,'text','required')+field('key','API Key','','password','autocomplete="new-password" placeholder="'+(m.key?'已保存，同地址留空可沿用':'本地模型可留空')+'"')}<div class="flex">${btn('model','保存模型','','primary')+btn('noModel','清除','','danger')}</div></form>`)
  }
  return bar+frame('本机数据与备份',`<div class="stack"><p>SQLite · ${s.rows.length} 条正式记录</p><code>${esc(info.data)}</code><p class="sub">本地数据库和 JSON 备份包含原文，请妥善保管。备份不含助手密钥。</p><div class="flex wrap">${btn('backup','立即备份','database-backup','primary')+btn('restore','从备份恢复','history','outline')+btn('undo','撤销上次修改','undo-2','outline')}</div></div>`)
- +frame('版本与自动更新',`<div class="stack"><p>当前版本 v${esc(info.version)} · 只接受发布公钥签名的更新。默认只检查本地 Updates 文件夹，填写地址后才会联网。</p>${btn('setFeed','填入 GitHub 发布地址','download','link')+field('address','更新包地址（可空）',info.updates.address,'url')+check('updates','启动时及每 6 小时检查，下次启动安装',info.updates.on)}<small>${esc(info.updates.message)}</small><div>${btn('update','保存并检查','refresh-cw','outline')}</div></div>`)
+ +frame('版本与自动更新',`<div class="stack"><p>电脑 v${esc(info.version)} · ${info.updates.on?'已开启自动更新':'自动更新已关闭'} · ${info.updates.address?'使用指定的 HTTPS 更新源':'仅检查本机更新文件夹'}</p>
+ ${check('updates','自动更新电脑版本',info.updates.on)}
+ <small>启动时及每 6 小时检查。验签通过后，下次完全退出托盘并重新打开时安装。关闭并保存也会暂停待安装的版本。</small>
+ ${btn('setFeed','填入 GitHub 发布地址','download','link')+field('address','更新包 HTTPS 直链（可选）',info.updates.address,'url')}
+ <small>留空只读取程序目录的 Updates/TimeGod-v2.tgu。关闭自动更新后，手动检查仅提示版本，不会安排安装。节假日核对独立进行。</small>
+ <div class="flex wrap">${btn('saveUpdate','保存更新设置','check','primary')+btn('update','保存并立即检查','refresh-cw','outline')}</div><small>${esc(info.updates.message||'')}</small></div>`)
+ +frame('iPhone 脚本更新',`<div class="stack"><p>TimeGod 1.3.6 起，电脑升级后在手机清单顶部点「一键更新」。也可点「版本与更新」手动检查。</p>
+ <small>首次启用或恢复时，请先同步，再用 iPhone 相机扫码。若 iCloud 云盘的 Scriptable 文件夹已有 TimeGod.js，下载并替换原文件。本机脚本按页面提示替换一次，无需重新配对。</small>
+ <div>${info.mobile?btn('installer','更新手机脚本','qr-code','primary'):btn('setting','前往手机与同步','smartphone','outline','sync')}</div>
+ <small>手机更新会核对发布签名并保留一份旧版备份。桌面两块小号的 Parameter 仍分别填 cat（猫神）和 days（倒计时）。</small></div>`)
 }
 function editor(r,idx=null){
  if(r?.training)return sportEditor(r)
@@ -967,6 +1096,8 @@ function editor(r,idx=null){
  modal((idx!==null?'修改预览 · ':r.id?'编辑':'')+titles[kind],'<form class="stack" id="entry" autocomplete="off">'+html+'</form>',
  (r.id?btn('delete','删除','trash-2','danger'):'')+'<div class="grow"></div>'+btn('close','取消')+btn('submit',idx!==null?'更新预览':kind==='timer'?'开始计时':'保存','','primary'),'',idx!==null?overlay:sheet)
  const form=$('#entry')
+ if(['birthday','count'].includes(kind))coverEditor(form,{...r,kind},msg)
+ if(kind==='joy')setupFeeling(form,r,s.rows)
  if(form.elements.line){
   projectHints(form)
   form.addEventListener('input',e=>{if(['title','project','cat','excludeFocus'].includes(e.target.name))projectHints(form)})
@@ -976,8 +1107,9 @@ function editor(r,idx=null){
  if(!mobile()&&!r.id&&idx===null)$('input[name=title]',form)?.focus()
 }
 // Use the values actually shown when the form opened (including defaults) as the baseline.
-const editLabels={title:'标题',note:'详细记录',project:'大项目',line:'小项目',cat:'分类',day:'日期',at:'时间',start:'开始',end:'结束',allDay:'全天',running:'计时中',private:'私密',excludeFocus:'不计入专注',win:'工作成果',priority:'紧急程度',span:'任务类型',active:'进行中',done:'完成日期',remind:'提醒',lead:'提前分钟数',lunar:'使用农历',month:'月',num:'日',leap:'闰月',tag:'类型',mult:'倍数',training:'运动详情'}
+const editLabels={cover:'纪念日封面',birthYear:'出生年份',title:'标题',note:'详细记录',project:'大项目',line:'小项目',cat:'分类',day:'日期',at:'时间',start:'开始',end:'结束',allDay:'全天',running:'计时中',private:'私密',excludeFocus:'不计入专注',win:'工作成果',priority:'紧急程度',span:'任务类型',active:'进行中',done:'完成日期',remind:'提醒',lead:'提前分钟数',lunar:'使用农历',month:'月',num:'日',leap:'闰月',tag:'类型',deduct:'扣除 SAN',mult:'倍数',training:'运动详情'}
 function editDisplay(k,v,config){
+ if(k==='cover')return coverName(v)
  if(v==null||v===''||k==='done'&&!v)return '未设置'
  if(typeof v==='boolean')return v?'是':'否'
  if(k==='cat')return config.categories.find(c=>c.id===v)?.name||v
@@ -1038,6 +1170,8 @@ async function saveEdited(item,revision=formRev,retry=true){
 }
 async function submit(){
  const form=$('#entry')
+ if(form.photoBusy)throw Error('正在处理封面，请稍等。')
+ if(!phone&&['birthday','count'].includes(editing.kind)&&s.version==='1.3.3')throw Error('请从电脑托盘完全退出并重新打开程序，启用纪念日封面。')
  if(!form.reportValidity())return
  const {r,idx,kind}=editing,x=valueOf(form,r,kind)
  if(kind==='timer'&&x.start>stamp())throw Error('不能从未来开始计时')
@@ -1050,7 +1184,7 @@ async function submit(){
  if(x.kind==='task'&&x.done&&!r.done)confetti(innerWidth/2,innerHeight/3)
 }
 function create(){
- const opts=[['event','calendar-plus','日历事件','补记一段时间'],['timer','timer','开始计时','记录现在的工作'],['task','list-todo','待办与提醒','安排任务和截止时间'],['memo','notebook-pen','详细日志','写下过程和想法'],['joy','smile','快乐与成果','美食、美景或小确幸'],['workout','dumbbell','记录运动','类型、时长与活动热量'],['birthday','cake','生日','公历或农历'],['count','hourglass','重要日','正计数或倒计时']]
+ const opts=[['event','calendar-plus','日历事件','补记一段时间'],['timer','timer','开始计时','记录现在的工作'],['task','list-todo','待办与提醒','安排任务和截止时间'],['memo','notebook-pen','详细日志','写下过程和想法'],['joy','smile','心情与成果','美食、美景、小确幸或糟心事'],['workout','dumbbell','记录运动','类型、时长与活动热量'],['birthday','cake','生日','公历或农历'],['count','hourglass','重要日','正计数或倒计时']]
  modal('新建记录','<div class="duo choices">'+opts.map(([k,i,t,n])=>btn('new','<span>'+t+'<small>'+n+'</small></span>',i,'',k)).join('')+'</div>',btn('paste','对话整理','inbox','link')+btn('habitEdit','自定义习惯','sprout','link'))
 }
 function openReview(items,from,skipped=[]){
@@ -1143,6 +1277,14 @@ async function dispatch(a,id='',el){
  }
  if(a==='palette'||a==='resetLook'){palette(a==='palette'?id:'');if(a==='resetLook'){localStorage.setItem('theme','light');theme()}return render(true)}
  if(a==='joyMonth'){d=mini=moveMonth(d,+id);return render(true)}
+ if(a==='holidayCheck'){
+  try{
+   const status=await api('holidayCheck')
+   Object.assign(s,status);render(true)
+   msg('已核对中国政府网，当前已有 '+Math.max(...Object.keys(sources()))+' 年安排。')
+  }catch{msg('暂未取得完整的官方通知，已保留上次核对的日期。')}
+  return
+ }
  if(a==='calendarBox')return calendarBox(modal)
  if(a==='calendarRead')return previewFiles(s,modal)
  if(a==='calendarPage'||a==='calendarAll')return showFiles(modal,a,id)
@@ -1383,11 +1525,104 @@ async function dispatch(a,id='',el){
   for(const el of $$('#sanRules input'))config.san[el.name]=el.valueAsNumber
   return save([],{config})
  }
- if(a==='logout'){await api('logout');storage.removeItem('access');key='';return gate()}
- if(a==='pair'){
-  const o=await api('pair',{address:named('address').value})
-  modal('配对手机',`<div class="stack"><p>两端接入同一可信局域网或 Tailscale 私网。用手机相机扫码，选择浏览器打开，核对电脑的 IP 和证书指纹，有疑问请停止配对。</p><div class="qr"></div><center><code>${esc(o.url)}</code><small>一次性配对码 · 5 分钟有效</small><h1>${esc(o.code)}</h1></center><small>建议先「分享 → 添加到主屏幕」，再从主屏幕图标输入配对码。浏览器与主屏幕可能需要分开配对。</small><details><summary>本机证书 SHA-256 指纹</summary><code>${esc(o.certHash)}</code></details></div>`,btn('paired','完成','','primary'))
-  const qr=qrcode(0,'M');qr.addData(o.url);qr.make();$('.qr').innerHTML=qr.createSvgTag(6,12)
+ if(a==='retryPhone')return start()
+ if(a==='copyIOS'){
+  const source=fetch('/TimeGod.js',{cache:'no-store'}).then(r=>{
+   if(!r.ok)throw Error('未找到 iPhone 安装脚本')
+   return r.text()
+  })
+  if(window.ClipboardItem&&navigator.clipboard?.write){
+   try{
+    const data=source.then(t=>new Blob([t],{type:'text/plain'}))
+    await navigator.clipboard.write([new ClipboardItem({'text/plain':data})])
+    return msg('已复制。已有 TimeGod 请全选替换原脚本，新安装点 ＋ 后粘贴。')
+   }catch{}
+  }
+  return copy(await source)
+ }
+ if(a==='syncNow')return phonePoll(true)
+ if(a==='showConflict')return promptConflict()
+ if(a==='conflictPick'){
+  await handset.resolve(conflictShown,id)
+  dismiss();s=handset.view();render(true)
+  if(handset.cache.conflicts.length)return promptConflict()
+  return phonePoll(true)
+ }
+ if(a==='savePhone'||a==='measure'){
+  const f=$('#phoneSettings')
+  if(!f.reportValidity())return
+  const days=+named('days',f).value
+  if(a==='measure'){
+   let list=handset.cache.estimates
+   if(!list.some(x=>x.days===days))list=await handset.request('estimate',{days})
+   $('#estimate').innerHTML=estimates(list,days)
+   return
+  }
+  const prefs={days,auto:named('auto',f).checked,banners:named('banners',f).checked,widgets:handset.native?widgetValues(f,false):handset.cache.prefs.widgets}
+  await handset.setPrefs(prefs)
+  s=handset.view();render(true);msg('手机设置已保存')
+  if(prefs.auto)setTimeout(poll,120)
+  return
+ }
+ if(a==='widgetStudio'){
+  const device=phone?handset.native?'native':'web':'pc'
+  if(!phone)info=await api('info')
+  if(!phone&&info.version==='1.3.3')throw Error('请从托盘退出并重新打开程序，启用独立组件。')
+  return openStudio({device,rows:s.rows,config:s.config,recordId:id,widgets:phone?handset.cache.prefs.widgets:info.widgets,
+   send:packet=>api('widgetOffer',packet),
+   apply:async(packet,theme,add)=>{
+    if(phone){
+     const prefs=handset.cache.prefs
+     await handset.setPrefs({...prefs,widgets:mergeWidget(prefs.widgets,packet)})
+     s=handset.view()
+    }else{
+     const current=(await api('info')).widgets
+     const next=mergeWidget(current,packet)
+     info.widgets=await api('widgets',{...next,theme,enabled:desktopSlots(current,packet.size,packet.mode,add)})
+     if(info.widgets.error)throw Error(info.widgets.error)
+    }
+    render(true)
+    return phone?handset.cache.prefs.widgets:info.widgets
+   }})
+ }
+ if(a==='desktopWidgets'){
+  if(!$('#widgetSettings').reportValidity())return
+  info.widgets=await api('widgets',{...widgetValues($('#widgetSettings'),true),reset:id==='reset'})
+  render(true);msg(info.widgets.error||'桌面设置已应用');return
+ }
+ if(a==='rePair')return modal('重新配对',field('code','电脑新生成的配对码','','text','inputmode="numeric" maxlength="8"'),btn('connect','连接这台电脑','','primary'))
+ if(a==='logout'){
+  if(handset.dirty)throw Error('请先同步手机里的修改，再解除配对。')
+  return ask('解除配对？','清理本机手机副本和提醒，电脑记录保留。',async()=>{
+   try{await api('logout')}catch(e){if(e.status!==401)throw e}
+   await handset.clear();storage.removeItem('access');key='';gate()
+  })
+ }
+ if(a==='installer'){
+  const {url,certHash}=await api('installer',{address:setting==='local'?info.mobile:named('address').value})
+  modal('更新手机脚本',`<div class="stack"><div class="qr"></div><p>首次启用时用 iPhone 相机扫码。已有 iCloud 脚本可直接替换原文件，本机脚本请按页面提示操作。以后在手机清单里点「一键更新」。</p><code>${esc(url)}</code><small>此码只打开脚本更新页，无需输入配对码。</small><details><summary>电脑证书 SHA-256</summary><code>${esc(certHash)}</code></details></div>`,btn('paired','完成','','primary'))
+  const qr=qrcode(0,'M');qr.addData(url);qr.make();$('.qr').innerHTML=qr.createSvgTag(6,24)
+  return
+ }
+ if(a==='pair'||a==='qrMode'){
+  // Safari pairing and the Scriptable ticket are both single-use.
+  // Switching after a long installation must issue a new ticket.
+  const qrOffer=await api('pair',{address:named('address').value})
+  clearInterval(qrTimer)
+  const ios=id==='ios'||id==='landing'
+  const fallback=ios?btn('qrMode',id==='landing'?'改用直接扫码':'相机无法识别？改用网页中转','','link',id==='landing'?'ios':'landing'):''
+  modal('扫码安装与同步',pairContent(qrOffer,ios),fallback+btn('qrMode','换新码','refresh-cw','outline',id)+btn('paired','完成','','primary'))
+  const url=id==='landing'?qrOffer.url+'#ios='+new URL(qrOffer.ios).searchParams.get('ticket'):ios?qrOffer.ios:qrOffer.url+'#sync'
+  const qr=qrcode(0,'M');qr.addData(url);qr.make();$('.qr').innerHTML=qr.createSvgTag(6,24)
+  const deadline=Date.now()+300000
+  const countdown=()=>{
+   const el=$('#pairTime')
+   if(!el||!sheet.open){clearInterval(qrTimer);return}
+   const left=Math.max(0,Math.ceil((deadline-Date.now())/1000))
+   el.textContent=left?'限用一次 · 最长剩余 '+pad(Math.floor(left/60))+':'+pad(left%60):'已过期，请点「换新码」'
+   if(!left){clearInterval(qrTimer);$('.qr').replaceChildren();if($('center h1',sheet))$('center h1',sheet).textContent='已过期'}
+  }
+  qrTimer=setInterval(countdown,1000);countdown()
   return
  }
  if(a==='paired')return settings('sync')
@@ -1429,13 +1664,17 @@ async function dispatch(a,id='',el){
  }
  if(a==='keyCopy')return copy($('code',sheet).textContent)
  if(a==='delApi'){await api('apiDel',{id});return settings('ai')}
- if(a==='setFeed'){named('address').value='https://github.com/BioPeach/TimeGod/releases/latest/download/TimeGod.tgu';return}
- if(a==='update'){
-  const message=await api('update',{address:named('address').value,on:named('updates').checked});await settings('local');return msg(message)
+ if(a==='setFeed'){named('address').value='https://github.com/BioPeach/TimeGod/releases/latest/download/TimeGod-v2.tgu';return}
+ if(a==='update'||a==='saveUpdate'){
+  if(info.version==='1.3.3')throw Error('请先完全退出电脑托盘再重开程序，启用新版本更新设置。')
+  const message=await api('update',{address:named('address').value,on:named('updates').checked,saveOnly:a==='saveUpdate'});await settings('local');return msg(message)
  }
  if(a==='connect'){
   const val=await api('pair',{code:named('code').value.trim()})
-  key=val.key;await start()
+  if(handset.cache.server&&val.server!==handset.cache.server)throw Error('这不是原来配对的电脑，无法合并。')
+  key=val.key;storage.setItem('access',key);dismiss()
+  if(s)return phonePoll(true)
+  await start()
  }
 }
 document.addEventListener('click',async ev=>{

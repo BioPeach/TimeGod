@@ -3,10 +3,17 @@ import path from 'node:path'
 import https from 'node:https'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
+import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
 const cwd=path.join(import.meta.dirname,'..')
 fs.mkdirSync(path.join(cwd,'tmp'),{recursive:true})
 const temp=fs.mkdtempSync(path.join(cwd,'tmp','remote-'))
+// Exercise an existing installation which opted out of automatic updates.
+const feed='https://github.com/BioPeach/TimeGod/releases/latest/download/'
+const prior=new DatabaseSync(path.join(temp,'time.sqlite'))
+prior.exec('CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)')
+prior.prepare('INSERT INTO meta VALUES(?,?)').run('updates',JSON.stringify({on:false,address:feed+'TimeGod.tgu'}))
+prior.close()
 const port=18584
 const server=spawn(process.execPath,['--no-warnings','server.mjs'],{cwd,env:{...process.env,TG_DATA:temp,TG_PORT:String(port),TG_TEST:'loopback'},windowsHide:true})
 server.stderr.on('data',x=>console.error(String(x)))
@@ -18,8 +25,35 @@ try{
   const out=await r.json();if(!r.ok)throw Error(out.error||String(r.status));return out
  }
  key=(await desk('desktop')).key
+ assert.deepEqual((await desk('info')).updates,{on:false,address:feed+'TimeGod-v2.tgu'})
  assert.equal((await desk('state')).rows.length,0)
+ const plain='http://127.0.0.1:'+port
+ assert.match(await (await fetch(plain+'/')).text(),/taskbar-7\.ico/)
+ for(let i=0;i<10;i++){
+  const response=await fetch(plain+'/taskbar-'+i+'.ico?v=134')
+  assert.equal(response.headers.get('content-type'),'image/x-icon')
+  const ico=Buffer.from(await response.arrayBuffer())
+  const count=ico.readUInt16LE(4)
+  const sizes=[]
+  for(let j=0;j<count;j++){
+   const start=6+j*16,offset=ico.readUInt32LE(start+12),bytes=ico.readUInt32LE(start+8)
+   assert.ok(offset>=6+count*16&&offset+bytes<=ico.length)
+   assert.equal(ico[start],ico[start+1])
+   sizes.push(ico[start])
+   if(ico[start]<=64){
+    assert.equal(ico.readUInt32LE(offset),40)
+    assert.equal(ico.readUInt32LE(offset+4),ico[start])
+   }else assert.equal(ico.readUInt32BE(offset),0x89504e47)
+  }
+  for(const n of [16,20,24,30,36,42,48,60,72,96])assert.ok(sizes.includes(n))
+  assert.equal(Math.max(...sizes),96)
+ }
+ assert.equal((await fetch(plain+'/taskbar-11.ico')).status,404)
+ console.log('PASS · 十档任务栏图标与各尺寸图层')
  const {code,url}=await desk('pair',{address:'127.0.0.1'})
+ const installer=await desk('installer',{address:'127.0.0.1'})
+ assert.deepEqual(Object.keys(installer).sort(),['certHash','url'])
+ assert.equal(installer.url,url+'iphone.html')
  const ca=fs.readFileSync(path.join(temp,'tls-127.0.0.1.cer')).toString('base64')
  let auth=''
  function phone(op,input={}){
@@ -34,6 +68,40 @@ try{
  auth=(await phone('pair',{code})).key
  await assert.rejects(phone('pair',{code}),/401/)
  await assert.rejects(phone('info'),/403/)
+ await assert.rejects(phone('installer'),/403/)
+ await assert.rejects(phone('widgetTheme'),/403/)
+ await assert.rejects(phone('inbox'),/403/)
+ // An offer only carries the design, and only previously paired iPhones can claim it.
+ const draft={size:'small',mode:'cat',style:{hideScore:true,background:'solid',color:'#253875',label:'private-label',day:'2026-12-28'},rows:[{title:'private-detail'}]}
+ await assert.rejects(desk('widgetOffer',draft),/配对/)
+ await assert.rejects(phone('widgetReceive',{code:'00000000'}),/403/)
+ const iosPair=await desk('pair',{address:'127.0.0.1'})
+ const {createRequire}=await import('node:module')
+ const nacl=createRequire(import.meta.url)('../public/lib/nacl-fast.min.js')
+ const {randomBytes}=await import('node:crypto')
+ const iosCall=async(auth,op,data)=>{
+  const n=randomBytes(24),nonce=n.toString('base64url'),secret=Buffer.from(auth.key,'base64url')
+  const plain=Buffer.from(JSON.stringify({op,data,ts:Date.now()}))
+  const cipher=Buffer.from(nacl.secretbox(plain,n,secret)).toString('base64url')
+  const result=await phone('pocket-box',{id:auth.device,nonce,cipher})
+  const msg=JSON.parse(Buffer.from(nacl.secretbox.open(Buffer.from(result.cipher,'base64url'),Buffer.from(result.nonce,'base64url'),secret)).toString())
+  assert.equal(msg.nonce,nonce)
+  return msg.reply
+ }
+ const paired=await iosCall({key:new URL(iosPair.ios).searchParams.get('ticket'),device:'link'},'link',{})
+ const receive=p=>iosCall(paired,'widgetReceive',p)
+ const offer1=await desk('widgetOffer',draft)
+ assert.deepEqual(Object.keys(offer1),['code'])
+ const offer2=await desk('widgetOffer',draft)
+ assert.ok((await receive(offer1)).error)
+ const offered=await receive(offer2)
+ assert.equal(offered.style.color,draft.style.color)
+ assert.ok(offered.style.hideScore)
+ assert.doesNotMatch(JSON.stringify(offered),/private-|2026-12-28/)
+ assert.ok((await receive(offer2)).error)
+ assert.equal((await receive(await phone('widgetOffer',draft))).mode,'cat')
+ assert.deepEqual((await desk('info')).widgets.enabled,[])
+ console.log('PASS · 双端发送组件、已配对手机一次性接收、最小字段、重复领取拒绝、电脑设置未变')
  await phone('save',{items:[{kind:'memo',day:'2026-12-01',title:'phone input'}],rev:0})
  assert.equal((await desk('state')).rows[0].title,'phone input')
  await desk('save',{items:[{kind:'task',title:'电脑更新',private:true}],rev:1})
@@ -58,6 +126,7 @@ try{
  const {sync,open,seal}=await import('../sync.mjs')
  let remote=null
  globalThis.fetch=async(url,{method,headers,body})=>{
+  assert.equal(new URL(url).pathname,'/webdav/TimeGod-Community-v1.bin')
   if(method==='GET')return new Response(remote,{status:remote?200:404,headers:{etag:'"123"'}})
   assert.equal(method,'PUT')
   if(!remote)assert.equal(headers['If-None-Match'],'*')

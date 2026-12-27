@@ -332,3 +332,9 @@ details{margin:11px 0}summary{cursor:pointer;color:var(--strong)}
  .dayhead{height:52px}
  .datebar h3{font-size:1rem}.datebar .icon{width:22px}.logline{gap:1px}.row{gap:9px}
 }
+
+.comfort:not([hidden]){display:flex;gap:12px;align-items:center;padding:13px 14px;border-radius:16px;background:var(--soft,#f5f3ff)}
+.comfort img{border-radius:12px;flex:none}
+.comfort p{margin:0;line-height:1.65;flex:1}
+.comfort button{white-space:nowrap;flex:none}
+#entry .field[hidden],#entry .comfort[hidden]{display:none!important}

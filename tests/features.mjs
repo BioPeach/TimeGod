@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {mkdtempSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
-import {defaults,san,sanTier,sanSeries,sanOverview,summary} from '../public/core.mjs'
+import {defaults,san,sanTier,sanSeries,sanOverview,summary,joys,joyDelta} from '../public/core.mjs'
 import {activities,kcal,fitness,fitnessReminder,workoutList,isWorkout} from '../public/fitness.mjs'
 import {extractChat,bindHabits,planBatch} from '../public/conversation.mjs'
 import {readCalendars} from '../public/ical-import.mjs'
@@ -101,12 +101,11 @@ const {focusMatch,focusClock,focusSegments,currentBlock,invested,projectSummary,
 const {hourCells}=await import('../public/charts.mjs')
 const {workDocument}=await import('../public/transfer.mjs')
 assert.deepEqual(c.categories.map(x=>x.name),['学习','创作','工作','娱乐','睡眠','通勤','运动','语言','社交'])
-const prevConfig={...state().config,categories:[...c.categories.filter(v=>['study','travel','work','sport','sleep','fun'].includes(v.id)),{id:'life',name:'生活',color:'#999999',cost:0}]}
+const prevConfig={...state().config,iosNine:false,categories:[...c.categories.filter(v=>['study','travel','work','sport','sleep','fun'].includes(v.id)),{id:'life',name:'生活',color:'#999999',cost:0}]}
 set('rules',prevConfig)
-assert.deepEqual(state().config.categories.slice(0,prevConfig.categories.length),prevConfig.categories)
-assert.ok(c.categories.every(x=>state().config.categories.some(y=>y.id===x.id)))
+assert.deepEqual(state().config.categories,c.categories)
 assert.equal(get('rules').categories.at(-1).id,'life')
-assert.equal(clean({kind:'event',start:d+'T12:00',end:d+'T12:10',cat:'life',title:'午饭'},state().config).cat,'life')
+assert.equal(clean({kind:'event',start:d+'T12:00',end:d+'T12:10',cat:'life',title:'午饭'},state().config).cat,'travel')
 assert.equal(focusMatch({title:'晨跑',cat:'sport'}).line,'跑步')
 assert.equal(focusMatch({title:'研究',cat:'study',excludeFocus:true}),null)
 assert.equal(focusMatch({title:'自习',project:'手动',cat:'study'}).project,'手动')
@@ -275,4 +274,59 @@ console.log('PASS · 九分类兼容、自动跨项目、暂停、计时恢复�
  assert.equal(sanSeries([],c,d,end)[0].value,72)
  assert(!/hidden|SECRET|T10:00|newCat/.test(JSON.stringify(safe)))
  console.log('PASS · SAN 双向计分、十档表情、跨午夜递增、补记和折线统计')
+}
+
+{
+ const bad={kind:'joy',tag:'bad',day:d,at:'14:00',title:'雨天忘带伞'}
+ const good={...bad,tag:'food',title:'午后甜点',mult:2}
+ assert.equal(joys.bad,'糟心事')
+ assert.ok(!('bad' in rules(c).san))
+ const write=items=>assistant('time_write',{rev:state().rev,items})
+ const rev=state().rev
+ for(const deduct of [undefined,null,'',0,-1,'3',0.01,2.34,10000.1,Infinity,NaN]){
+  assert.throws(()=>write([{...bad,deduct}]),/扣分/)
+  assert.throws(()=>clean({...bad,deduct},c),/扣分/)
+ }
+ assert.equal(state().rev,rev)
+ for(const deduct of [0.1,2.3,10000]){
+  const item=clean({...bad,deduct,mult:20},c)
+  assert.equal(joyDelta(item,c),-deduct)
+  assert.ok(!('mult' in item))
+ }
+ const saved=write([{...bad,deduct:4.5}])
+ const id=saved.ids[0],current=()=>state().rows.filter(r=>r.id===id)
+ assert.equal(joyDelta(good,c),10)
+ assert.equal(san(current(),c,d,d+'T13:59').value,80)
+ const score=san([...current(),good],c,d,at)
+ assert.equal(score.value,85.5)
+ assert.equal(score.plus,10)
+ assert.equal(score.minus,4.5)
+ assert.equal(score.items.find(x=>x.id===id).detail,'糟心事 · 扣 4.5 分')
+ assert.equal(summary([...current(),good],d,'2024-01-05',at).moments,1)
+ assert.deepEqual(sanSeries(current(),c,d,at)[0].causes,[{reason:'糟心事',delta:-4.5}])
+ write([{id,deduct:7}])
+ assert.equal(san(current(),c,d,at).value,73)
+ const undo=()=>commit({rev:state().rev,undo:true})
+ undo()
+ assert.equal(current()[0].deduct,4.5)
+ write([{id,tag:'food',mult:2}])
+ assert.ok(!('deduct' in current()[0]))
+ assert.equal(san(current(),c,d,at).value,90)
+ assert.throws(()=>write([{id,tag:'bad'}]),/扣分/)
+ write([{id,tag:'bad',deduct:3.7}])
+ assert.ok(!('mult' in current()[0]))
+ commit({rev:state().rev,remove:[id]})
+ assert.equal(san(current(),c,d,at).value,80)
+ undo()
+ assert.equal(san(current(),c,d,at).value,76.3)
+ const {modelDraft}=await import('../api.mjs')
+ const fetchBefore=globalThis.fetch
+ try{
+  set('model',{url:'https://example.invalid',model:'test'})
+  globalThis.fetch=async()=>Response.json({choices:[{message:{content:JSON.stringify({items:[{...bad,deduct:4.5}]})}}]})
+  await assert.rejects(modelDraft('糟心事，等了4.5分钟'),/扣分/)
+  await assert.rejects(modelDraft('糟心事，计时多扣了4.5分钟'),/扣分/)
+  assert.equal((await modelDraft('糟心事，雨天忘带伞，扣 4.5 分'))[0].deduct,4.5)
+ }finally{globalThis.fetch=fetchBefore;set('model',null)}
+ console.log('PASS · 糟心事逐条扣分、必填校验、修改删除与撤销、快乐统计独立、拒绝推测分值')
 }

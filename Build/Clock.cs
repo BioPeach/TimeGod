@@ -11,7 +11,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Reflection;
 [assembly: AssemblyTitle("掌控时间的神")]
 [assembly: AssemblyProduct("掌控时间的神")]
-[assembly: AssemblyVersion("1.2.4.0")]
+[assembly: AssemblyVersion("1.3.6.0")]
 namespace TimeGod {
  class Clock: ApplicationContext {
   static string root=AppDomain.CurrentDomain.BaseDirectory;
@@ -22,6 +22,28 @@ namespace TimeGod {
   NotifyIcon tray;
   bool leaving=false,ready=false;
   static string p(string file){return Path.Combine(root,file);}
+  [System.Runtime.InteropServices.DllImport("shell32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+  static extern void SHChangeNotify(int ev,uint flags,string path,IntPtr other);
+  void Mood(int index){
+   if(index< -1||index>9)return;
+   string file=index<0?Application.ExecutablePath:p(@"moods\cat-"+index+".ico");
+   try{
+    var next=index<0?Icon.ExtractAssociatedIcon(file):new Icon(file,SystemInformation.SmallIconSize);
+    var old=tray.Icon;tray.Icon=next;old.Dispose();
+   }catch{}
+   // Only refresh the existing shortcut for this exact installation.
+   try{
+    string link=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),title+".lnk");
+    if(!File.Exists(link)||Environment.GetEnvironmentVariable("TG_TEST")!=null)return;
+    dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+    dynamic shortcut=shell.CreateShortcut(link);
+    if(!String.Equals(shortcut.TargetPath,Application.ExecutablePath,StringComparison.OrdinalIgnoreCase))return;
+    string old=shortcut.IconLocation;
+    if(old.StartsWith(file+",",StringComparison.OrdinalIgnoreCase))return;
+    shortcut.IconLocation=file+",0";shortcut.Save();
+    SHChangeNotify(0x2000,0x0005,link,IntPtr.Zero);
+   }catch{}
+  }
   static void OpenWindow(){
    try{
     string token=File.ReadAllText(Path.Combine(data,"launch.key")).Trim();
@@ -74,6 +96,10 @@ namespace TimeGod {
     if(s==null||leaving)return;
     control.BeginInvoke((MethodInvoker)delegate{
      if(s.Contains("\"ready\"")){ready=true;OpenWindow();}
+     if(s.Contains("\"mood\"")){
+      var m=System.Text.RegularExpressions.Regex.Match(s,"\"tier\":(-?[0-9])\\}");
+      if(m.Success)Mood(int.Parse(m.Groups[1].Value));
+     }
      if(s.Contains("\"focused\""))tray.ShowBalloonTip(20000,"专注完成","这一段已经记好，起身活动一下吧。",ToolTipIcon.Info);
      if(s.Contains("\"coach\""))tray.ShowBalloonTip(25000,"猫神来敲门","好几天没打卡啦。想一起伸个懒腰吗？今天也可以选休息日。",ToolTipIcon.Info);
      if(s.Contains("\"remind\""))tray.ShowBalloonTip(30000,title,"有事项到提醒时间了，点击查看。",ToolTipIcon.Info);

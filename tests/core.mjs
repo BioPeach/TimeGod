@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import {pathToFileURL} from 'node:url'
 import {createRequire} from 'node:module'
 import {generateKeyPairSync,sign} from 'node:crypto'
 import {gzipSync} from 'node:zlib'
@@ -61,9 +62,28 @@ assert.equal(merge(data([]),data([{id:'x'}]),data([{id:'y'}])).rows.length,2)
 assert.throws(()=>merge(data([]),data([{id:'x',n:1}]),data([{id:'x',n:2}])))
 const {publicKey,privateKey}=generateKeyPairSync('ed25519')
 const newer=version.split('.').map((v,i)=>i===2?Number(v)+1:v).join('.')
-const body=gzipSync(JSON.stringify({version:newer,app:'TimeGod',files:Object.fromEntries(files.map(x=>[x,'aA==']))}))
+const packages=app=>gzipSync(JSON.stringify({version:newer,app,files:Object.fromEntries(files.map(x=>[x,'aA==']))}))
+const unsupported=packages('TimeGod')
+assert.throws(()=>check(Buffer.concat([sign(null,unsupported,privateKey),unsupported]),publicKey))
+const body=packages('TimeGod-Community-v2')
 const packet=Buffer.concat([sign(null,body,privateKey),body])
 assert.equal(check(packet,publicKey).version,newer)
+// Isolate the update queue from the application and every real installation.
+const bin=path.join(process.env.TG_DATA,'demo-server')
+const updateDir=path.join(bin,'Updates'),pending=path.join(updateDir,'pending.tgu')
+fs.mkdirSync(updateDir,{recursive:true})
+fs.copyFileSync(path.join(root,'update.mjs'),path.join(bin,'update.mjs'))
+fs.writeFileSync(path.join(bin,'release.pub'),publicKey.export({type:'spki',format:'pem'}))
+fs.writeFileSync(path.join(updateDir,'TimeGod-v2.tgu'),packet)
+const updater=await import(pathToFileURL(path.join(bin,'update.mjs')).href)
+assert.match(await updater.stage('',false),/自动更新已关闭/)
+assert.ok(!fs.existsSync(pending))
+assert.match(await updater.stage(''),/已验签/)
+assert.ok(fs.existsSync(pending))
+assert.ok(updater.pauseInstall())
+assert.ok(!fs.existsSync(pending))
+assert.equal(updater.pauseInstall(),false)
+assert.deepEqual(fs.readFileSync(path.join(updateDir,fs.readdirSync(updateDir).find(x=>x.startsWith('paused-')))),packet)
 packet[100]^=1
 assert.throws(()=>check(packet,publicKey))
 const parsed=parse('今天 09:00–10:30 整理会议纪要\n待办：校对图表\n明天 14:30 提醒我参加例会\n美景：窗外的晚霞')
@@ -74,6 +94,7 @@ const rpc=(id,method,params={})=>JSON.stringify({id,method,params,jsonrpc:'2.0'}
 const input=[rpc(1,'initialize'),rpc(2,'tools/list'),rpc(3,'tools/call',{name:'time_read',arguments:{from:'2024-01-02'}})].join('\n')+'\n'
 const mcp=spawnSync(process.execPath,['--no-warnings','assistant.mjs'],{cwd:root,env:process.env,input,encoding:'utf8',windowsHide:true})
 const reply=mcp.stdout.trim().split('\n').map(x=>JSON.parse(x))
+assert.equal(reply[0].result.serverInfo.name,'time_god_community')
 assert.equal(reply[1].result.tools.length,3)
 assert.equal(JSON.parse(reply[2].result.content[0].text).minutes,60)
 console.log('PASS · 日期、跨夜、重叠、SAN、去重、计时、撤销、私密范围、同步合并、更新验签、MCP')
