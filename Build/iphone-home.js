@@ -1,6 +1,6 @@
 // This screen is native. It never needs WebKit, a web origin or a browser
 // callback to open, read the local calendar or make an offline edit.
-const phoneBuild='1.3.6'
+const phoneBuild='1.3.7'
 const waitMS=ms=>new Promise(done=>Timer.schedule(ms,false,()=>done()))
 function appearance(){
  try{return TimeGodWidget.widgetColor(JSON.parse(read('prefs')?.palette||'{}').primary)}catch{return '#7254df'}
@@ -195,6 +195,30 @@ function newerPhone(v){
  for(let i=0;i<3;i++)if(remote[i]!==local[i])return remote[i]>local[i]
  return false
 }
+async function previewSchedule(){
+ const c=read('cache')
+ if(!c?.server)throw Error('请先打开清单同步一次。')
+ const prefs=TimeGodWidget.widgetPrefs(c.prefs.widgets,'large','schedule',c.rows)
+ const table=new UITable()
+ const shot=new UITableRow()
+ shot.height=340
+ // Match the home widget's header height so the final row fits identically.
+ const header=scheduleHeader(typeof ListWidget==='undefined'?null:new ListWidget())
+ shot.addImage(widgetPicture(c,'large','schedule',prefs,undefined,header)).centerAligned()
+ table.addRow(shot)
+ for(const [title,caption] of [
+  ['手机缓存 · '+header.at+' 读取','大号日历清单预览，保留当前筛选和隐私设置。'],
+  ['这里有，桌面还没有','点组件右上角「刷新」。没有按钮时请等系统刷新。'],
+  ['这里也没有','先核对清单和同步状态，再检查日程筛选和显示条数。']
+ ]){
+  const row=new UITableRow()
+  row.height=75
+  const cell=row.addText(title,caption)
+  cell.titleFont=Font.boldSystemFont(15);cell.subtitleFont=Font.systemFont(13)
+  table.addRow(row)
+ }
+ await table.present(false)
+}
 async function homePage(initial,note,force,planAlerts){
  const t=TimeGodWidget,table=new UITable()
  table.showSeparators=true
@@ -250,10 +274,11 @@ async function homePage(initial,note,force,planAlerts){
   add('打开完整日历','七天视图、编辑与更多设置','calendar',{right:'›',tint:true,bold:true})
   add('生日与纪念日','看封面、换背景或选作倒计时','dates',{right:'›',tint:true})
   add('主屏幕组件','两个小号的 Parameter 分别填 cat 和 days','studio',{right:'设计 ›',tint:true,bold:true})
+  add('预览大号日历清单','读取手机最新记录，核对桌面是否已刷新','previewSchedule',{right:'查看 ›',tint:true})
   add('接收电脑组件','','receive',{right:'输入组件码 ›',tint:true})
   add('选猫神图标','','icon',{right:'主屏幕 ›',tint:true})
   add('快速设置','组件、自动同步与通知','config',{right:'›',tint:true})
-  if(!newerPhone(c.version))add('版本与更新','手机 '+phoneBuild+' · 电脑 '+(c.version||'待同步'),'upgrade',{right:'检查 ›',tint:true})
+  if(!newerPhone(c.version))add('版本与更新','手机 '+phoneBuild+' · 电脑 '+(c.desktopVersion||c.version||'待同步'),'upgrade',{right:'检查 ›',tint:true})
   const list=c.rows.filter(r=>!r.done&&['event','task','count','memo'].includes(r.kind))
   const groups=new Map([[date,[]]]),tasks=[]
   for(const row of list){
@@ -351,6 +376,7 @@ async function nativeHome(scanned){
     continue
    }
    if(choice==='icon'){await chooseHomeIcon();continue}
+   if(choice==='previewSchedule'){await previewSchedule();continue}
    if(choice==='dates'){note=await dateGallery(c);continue}
    if(choice==='studio'){note=await designWidget(c);continue}
    if(choice==='receive'){await receiveWidget(c);continue}

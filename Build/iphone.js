@@ -1,6 +1,6 @@
 // Variables used by Scriptable.
 // icon-color: deep-purple; icon-glyph: calendar-alt;
-// 掌控时间的神 · 手机 1.3.6  |  原生日程清单  |  将此脚本命名为 TimeGod
+// 掌控时间的神 · 手机 1.3.7  |  原生日程清单  |  将此脚本命名为 TimeGod
 // Offline by default. No network requests from widgets. The only transport
 // is a paired private IP with authenticated encryption inside local HTTPS.
 const fm=FileManager.local()
@@ -134,6 +134,25 @@ function calendarLibrary(){
  __LUNAR__
  return lunarModule=module.exports
 }
+// The button requests a normal render. Never exchange data or reschedule
+// notifications in a widget extension, even when the phone has pending edits.
+function addScheduleRefresh(w){
+ try{
+  if(typeof Device==='undefined'||parseInt(Device.systemVersion(),10)<17||
+     typeof w?.addRefreshButton!=='function')return false
+  const row=w.addStack()
+  if(typeof row.addRefreshButton!=='function')return false
+  row.layoutHorizontally()
+  row.setPadding(3,0,0,12)
+  row.addSpacer()
+  row.addRefreshButton('刷新')
+  w.addSpacer()
+  return true
+ }catch{return false}
+}
+function scheduleHeader(w){
+ return {at:TimeGodWidget.stamp().slice(11,16),interactive:addScheduleRefresh(w)}
+}
 function widget(){
  const w=new ListWidget()
  w.url=runURL;w.backgroundColor=Color.clear()
@@ -147,14 +166,17 @@ function widget(){
  const family=Object.hasOwn(TimeGodWidget.sizes,config.widgetFamily)?config.widgetFamily:'small'
  const prefs=TimeGodWidget.widgetPrefs(c.prefs.widgets,family,args.widgetParameter,c.rows)
  const mode=prefs[family]
- w.backgroundImage=widgetPicture(c,family,mode,prefs)
+ if(['schedule','agenda','tasks','today'].includes(mode))
+  w.refreshAfterDate=new Date(Date.now()+5*60*1000)
+ const header=mode==='schedule'&&family!=='small'?scheduleHeader(w):undefined
+ w.backgroundImage=widgetPicture(c,family,mode,prefs,undefined,header)
  return w
 }
-function widgetPicture(c,family,mode,prefs,data){
+function widgetPicture(c,family,mode,prefs,data,header){
  TimeGodWidget.installNotices(c.holidays)
  prefs={...prefs,theme:appearance()}
  const v=data?{...data,widgets:prefs}:TimeGodWidget.widgetData(c.rows,c.config,prefs,undefined,calendarLibrary())
- const {w:width,h:height,elements,photo}=TimeGodWidget.widgetArt(v,family,mode)
+ const {w:width,h:height,elements,photo}=TimeGodWidget.widgetArt(v,family,mode,header)
  const ctx=new DrawContext()
  ctx.size=new Size(width,height);ctx.opaque=false;ctx.respectScreenScale=true
  for(const el of elements){

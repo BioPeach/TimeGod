@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {spawnSync} from 'node:child_process'
 import {createPublicKey,sign,verify} from 'node:crypto'
-import {version} from '../update.mjs'
+import {phoneVersion as version} from '../update.mjs'
 const root=path.join(import.meta.dirname,'..')
 process.chdir(root)
 const read=file=>fs.readFileSync(file,'utf8')

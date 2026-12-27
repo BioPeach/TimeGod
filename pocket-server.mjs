@@ -4,7 +4,7 @@ import {state,commit,need,get,set,focusStatus,clean,fingerprint} from './store.m
 import {stamp,today} from './public/core.mjs'
 import {trimmed,choices} from './public/pocket.mjs'
 import {holidayData} from './holiday-update.mjs'
-import {version} from './update.mjs'
+import {version,phoneVersion} from './update.mjs'
 const nacl=createRequire(import.meta.url)('./public/lib/nacl-fast.min.js')
 const token=()=>randomBytes(32).toString('base64url')
 const digest=o=>createHash('sha256').update(JSON.stringify(o)).digest('base64url').slice(0,24)
@@ -104,7 +104,13 @@ export function iosMessage(envelope,pair,consume,run){
    set('phones',[...get('phones',[]).slice(-11),device])
    consume()
    reply={device,key:encode(derive(device)),server:serverId()}
-  }else reply=run(op,data,id)
+  }else{
+   reply=run(op,data,id)
+   // Existing Scriptable clients read version on both paths to decide
+   // whether to offer the signed script. Leave browser sync unchanged.
+   if((op==='poll'||op==='pocket')&&reply?.version===version)
+    reply={...reply,version:phoneVersion,desktopVersion:version}
+  }
  }catch(e){reply={error:e.message}}
  const n=randomBytes(24)
  return {nonce:encode(n),cipher:encode(nacl.secretbox(Buffer.from(JSON.stringify({nonce,reply})),n,key))}

@@ -178,6 +178,11 @@ assert.equal(saved.prefs.widgets.styles.large.opacity,58)
 assert.equal(saved.server,auth.server)
 assert.equal(lists[0].includes('打开完整日历'),true)
 assert.ok(lists[0].includes('选猫神图标'))
+assert.ok(lists[0].includes('预览大号日历清单'))
+rendered=[]
+await useHome(['预览大号日历清单'])
+assert.ok(lists.some(rows=>rows.includes('这里有，桌面还没有')))
+assert.ok(rendered.some(s=>s.includes('20:00')||s.includes('8:00')))
 saved=await useHome(['主屏幕组件','tap/小号','只显示猫神　关','保存小号 · SAN 猫神'])
 assert.equal(saved.prefs.widgets.styles.small.hideScore,true)
 assert.equal(saved.prefs.widgets.styles.large.opacity,58)
@@ -345,6 +350,58 @@ assert.deepEqual(fs.readdirSync(cloudDir),['TimeGod.js'])
 env.module.filename=path.join(localDir,'Other.js')
 await assert.rejects(ops.ownScript(),/找不到/)
 console.log('PASS · 一键更新、手动检查、本地与 iCloud 模拟文件、签名与版本校验、写入失败恢复、拒绝错误路径、保留配对与组件')
+// Render an old snapshot, save two reminders from the full calendar, and
+// rerun the actual Scriptable entry point without talking to the desktop.
+{
+ const date='2026-03-16',now=Date.parse(date+'T20:09:00+08:00')
+ const task=(offset,at,title)=>({kind:'task',id:'r'+offset+at.replace(':',''),day:shift(date,offset),title,at,remind:true})
+ const rows=[
+  {kind:'event',id:'meeting',title:'整理画室',day:date,start:date+'T18:00',end:date+'T20:35',cat:'work'},
+  task(1,'','明天的待办'),task(3,'13:00','借书'),task(8,'15:00','读书会'),task(28,'','远期事项')
+ ]
+ const snapshot={...saved,rows,stampId:'snapshot',prefs:{...saved.prefs,widgets:{large:'schedule',titles:true,styles:{large:{clock24:true}}}}}
+ const before=fs.readFileSync(cachePath)
+ const buttons=[]
+ let widget,versionOS='17.0',renders=0
+ class Interactive extends Stack{
+  addStack(){return new Interactive()}
+  addRefreshButton(label){buttons.push(label)}
+ }
+ const sandbox={...fns,Date:class extends Date{static now(){return now}},ListWidget:Interactive,
+  args:{widgetParameter:'schedule'},config:{runsInWidget:true,widgetFamily:'large'},
+  Script:{setWidget(w){widget=w;renders++},complete(){}},Device:{systemVersion:()=>versionOS},
+  Request:class{constructor(){assert.fail('Unexpected widget request')}}}
+ const show=new AsyncFunction(...Object.keys(sandbox),source)
+ async function render(){
+  rendered=[];buttons.length=0;widget=null
+  await show(...Object.values(sandbox))
+  assert.equal(widget.backgroundImage,'image')
+  assert.equal(+widget.refreshAfterDate,now+5*60000)
+ }
+ try{
+  fs.writeFileSync(cachePath,JSON.stringify(snapshot))
+  await render()
+  assert.ok(rendered.includes('远期事项')&&!rendered.includes('取书'))
+  assert.deepEqual(buttons,['刷新'])
+  const updated={...snapshot,rows:[...rows,task(0,'22:00','取书'),task(4,'16:00','交稿')],stampId:'after'}
+  await lib.act('store',{cache:updated,expected:'snapshot',reminders:[]})
+  await render()
+  assert.deepEqual(buttons,['刷新'])
+  for(const v of ['取书','22:00','交稿','16:00','20:09'])assert.ok(rendered.some(t=>t.includes(v)),v)
+  assert.ok(rendered.indexOf('取书')<rendered.indexOf('明天的待办'))
+  assert.ok(!rendered.includes('远期事项'))
+  versionOS='16.7'
+  await render()
+  assert.deepEqual(buttons,[])
+  assert.ok(rendered.includes('读取 20:09')&&rendered.includes('取书'))
+  versionOS='18.0';sandbox.ListWidget=Stack
+  await render()
+  assert.ok(rendered.includes('交稿')&&rendered.includes('读取 20:09'))
+  assert.equal(renders,4)
+  assert.deepEqual(JSON.parse(fs.readFileSync(cachePath)),JSON.parse(JSON.stringify(updated)))
+ }finally{fs.writeFileSync(cachePath,before)}
+ console.log('PASS · 离线新增两条提醒 → 重新渲染优先显示近期待办，刷新按钮及旧版回退，缓存不被组件改写')
+}
 // A brand-new install also starts in the native view and reuses the same key.
 process.env.TG_DATA=fs.mkdtempSync(path.join(os.tmpdir(),'tg-ios-first-'))
 const fresh={...fns,FileManager:{local:()=>({...fm,libraryDirectory:()=>process.env.TG_DATA})}}

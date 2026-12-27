@@ -89,6 +89,13 @@ try{
   return msg.reply
  }
  const paired=await iosCall({key:new URL(iosPair.ios).searchParams.get('ticket'),device:'link'},'link',{})
+ const installed=fs.readFileSync(path.join(cwd,'iPhone/TimeGod.js'),'utf8').match(/^const phoneBuild='([\d.]+)'/m)[1]
+ const desktop=(await desk('poll')).version
+ for(const [op,v] of [['poll',{}],['pocket',{days:14,changes:[],server:paired.server}]]){
+  const result=await iosCall(paired,op,v)
+  assert.equal(result.version,installed)
+  assert.equal(result.desktopVersion,desktop)
+ }
  const receive=p=>iosCall(paired,'widgetReceive',p)
  const offer1=await desk('widgetOffer',draft)
  assert.deepEqual(Object.keys(offer1),['code'])

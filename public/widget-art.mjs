@@ -51,7 +51,7 @@ function timeLabel(t){
  const h=+t.slice(0,2)
  return (h<6?'凌晨 ':h<12?'上午 ':h===12?'中午 ':h<18?'下午 ':'晚上 ')+(h%12||12)+t.slice(2)
 }
-export function widgetArt(v,size,mode=v.widgets[size]){
+export function widgetArt(v,size,mode=v.widgets[size],header){
  const opt=widgetStyle(v.widgets.styles?.[size]),small=size==='small',large=size==='large'
  const w=small?164:352,h=large?366:164,margin=small?13:17,right=w-margin,span=right-margin
  const theme=widgetColor(v.widgets.theme),follow=opt.background==='theme'
@@ -89,7 +89,8 @@ export function widgetArt(v,size,mode=v.widgets[size]){
    if(i&&!list.length)continue
    if(opt.limit&&n>=opt.limit)break
    const dayWidth=day.label==='明天'?29:small?0:74+(day.label.match(/\d/g)||[]).length*7.5
-   const bar=small?18:large?22:20
+   const firstHeader=i===0&&!small&&header
+   const bar=firstHeader?.interactive?28:small?18:large?22:20
    if(y+bar+(list[0]?.end?39:25)>h-9)break
    if(!small){
     text(day.label,margin,y,dayWidth+4,12.5,i===0?red:sub,true)
@@ -105,7 +106,12 @@ export function widgetArt(v,size,mode=v.widgets[size]){
    if(hd){
     const shade=hd.work?(light?'#d8e9ff':'#215ca6'):red
     if(small)text(hd.mark,margin+80,y,14,10,shade,true)
+    else if(firstHeader?.interactive)text(hd.mark,right-97,y,20,11,shade,true,'right')
     else text(hd.name+' · '+hd.mark,right-105,y,105,11,shade,true,'right')
+   }else if(firstHeader){
+    // Last local render, independent of the desktop's most recent sync.
+    const edge=right-(firstHeader.interactive?69:0)
+    text(firstHeader.interactive?firstHeader.at:'读取 '+firstHeader.at,edge-77,y+1,77,10,sub,false,'right')
    }
    y+=bar
    if(!list.length){

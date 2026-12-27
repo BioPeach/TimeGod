@@ -114,7 +114,7 @@ async function phoneUpgrade(c,fromBanner){
  if(fromBanner)ensureReady(c,auth)
  const {version}=await request('poll',{},auth)
  if(!newerPhone(version)){
-  await explain('版本与更新','手机 '+phoneBuild+'  ·  电脑 '+(version||'未识别')+'\n已配对的电脑暂时没有更高版本。')
+  await explain('版本与更新','手机 '+phoneBuild+'  ·  可用脚本 '+(version||'未识别')+'\n已配对的电脑暂时没有更高版本。')
   return false
  }
  if(!fromBanner||c.version!==version){
