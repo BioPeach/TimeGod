@@ -20,23 +20,23 @@
 Expand-Archive -LiteralPath .\TimeGod-1.3.6-win-x64.zip -DestinationPath .\TimeGod
 ~~~
 
-![解压成功后，压缩包旁多了一个 TimeGod 文件夹](archive.png)
+![解压成功后，压缩包旁多了一个 TimeGod 文件夹](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/archive.png)
 
 **检查主程序。** 进入刚解压的 `TimeGod` 文件夹。确认 **掌控时间的神.exe** 旁边有 `runtime`、`public`、`iPhone` 等目录。保留整套文件。想从桌面启动时，给主程序创建快捷方式即可。
 
-![完整解压后的目录，黑框标出了启动入口掌控时间的神.exe](unpack.png)
+![完整解压后的目录，黑框标出了启动入口掌控时间的神.exe](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/unpack.png)
 
 **检查运行时。** 打开 `runtime`，应能看到 `node.exe`。如果缺少它，请先确认下载的是 Windows 完整包且解压成功。无需单独运行这个文件。
 
-![runtime 目录内随包提供的 node.exe](runtime-file.png)
+![runtime 目录内随包提供的 node.exe](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/runtime-file.png)
 
 **第一次启动。** 返回上一层，双击 **掌控时间的神.exe**。如果你在升级，先按下文迁移数据，再启动新版。程序适用于 Windows x64，使用 .NET Framework 4.8 和包内的 Node.js 运行时，无需另装 npm。启动器优先查找 Edge、Chrome，也会尝试系统默认浏览器。
 
-![首次启动进入日历，可从新建记录开始](first.png)
+![首次启动进入日历，可从新建记录开始](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/first.png)
 
 日历打开后，按 **N** 新建一条测试记录并保存。关掉窗口，再双击任务栏通知区域的猫神图标，确认能看到刚才的记录。右击猫神可选择 **打开数据文件夹** 或 **退出并停止提醒**。只关掉窗口时托盘服务仍在运行。
 
-![按 N 打开新建记录，可以选日历事件或待办与提醒](new-entry.png)
+![按 N 打开新建记录，可以选日历事件或待办与提醒](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/new-entry.png)
 
 手机配对、WebDAV 和助手均为可选功能。只在一台电脑记日历，可以直接看[操作手册](../使用说明.md)。
 
@@ -46,7 +46,7 @@ Expand-Archive -LiteralPath .\TimeGod-1.3.6-win-x64.zip -DestinationPath .\TimeG
 2. 打开 **设置与连接 → 数据与更新 → 本机数据与备份**。记下正式记录条数和界面里显示的数据目录。点 **立即备份**，留意提示中的文件名。
 3. 右击托盘猫神，选择 **打开数据文件夹**。在 `backups` 中找到刚生成的 `手动-….json`，另存一份到自己保管、独立于安装目录的位置。
 
-![数据与更新页的正式记录条数、立即备份与从备份恢复入口](backup.png)
+![数据与更新页的正式记录条数、立即备份与从备份恢复入口](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/backup.png)
 
 **备份里有什么？** JSON 包含记录及其配置，如分类、SAN 规则、习惯和专注项目。数据库与 JSON 都含记录原文。手机配对、助手授权、模型密钥、WebDAV 连接、更新偏好和桌面组件布局不会随 JSON 转移。分享软件请发送发布页链接。
 
@@ -74,7 +74,7 @@ WebDAV 和模型凭据由保存时的 Windows 账户保护。换机后请重新�
 
 打开 **设置与连接 → 手机与同步**，向下找到 **多台电脑 · 加密 WebDAV**。这项功能用于多台电脑。想让 iPhone 在外面用流量同步，直接看[异地同步图解](mobile.md#异地同步)。
 
-![WebDAV 设置页，填写专用目录地址、用户名、应用专用密码和独立同步口令](webdav.png)
+![WebDAV 设置页，填写专用目录地址、用户名、应用专用密码和独立同步口令](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/webdav.png)
 
 - 两版沿用同一个远端文件 `TimeGod-Community-v1.bin`。填写原 **HTTPS 文件夹地址**、用户名、应用专用密码及原独立同步口令，口令至少 10 位。保管好原口令，换一个新口令无法打开旧副本。
 - 暂不勾自动同步。先点 **测试并保存**，再点 **立即双向同步**。前者只检查连接并保存配置。远端已有文件时，服务还需提供强 ETag，供程序在写入前核对版本。
@@ -84,7 +84,7 @@ WebDAV 和模型凭据由保存时的 Windows 账户保护。换机后请重新�
 
 进入 **设置与连接 → 数据与更新 → 版本与自动更新**。先看顶部显示的是「仅检查本机更新文件夹」还是「使用指定的 HTTPS 更新源」。
 
-![版本与自动更新中的开关、更新地址和两种保存按钮](updates.png)
+![版本与自动更新中的开关、更新地址和两种保存按钮](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/updates.png)
 
 | 想要的方式 | 在设置里这样操作 |
 | --- | --- |

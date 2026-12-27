@@ -1,6 +1,6 @@
 """Build a portable Windows archive from an explicit file manifest."""
 from pathlib import Path
-import zipfile,hashlib
+import zipfile,hashlib,re,posixpath
 root=Path(__file__).resolve().parents[1]
 entries=['LICENSE','README.md','使用说明.md','组件说明.md','日历迁移.md','API.md','release.pub','掌控时间的神.exe','runtime/node.exe',
  'server.mjs','sync.mjs','store.mjs','assistant.mjs','api.mjs','update.mjs',
@@ -122,7 +122,17 @@ entries += [
 ]
 
 def package_bytes(name, file):
-    return file.read_bytes()
+    data=file.read_bytes()
+    if not name.endswith('.md'):
+        return data
+    # GitHub uses versioned images. The portable guides must work without a network.
+    def local_image(match):
+        image=match.group(1)
+        if image not in entries:
+            raise ValueError('Missing documentation image '+image)
+        return posixpath.relpath(image,posixpath.dirname(name) or '.')
+    pattern=r'https://gcore\.jsdelivr\.net/gh/BioPeach/TimeGod@[^/\s]+/(docs/[a-z0-9-]+\.png)'
+    return re.sub(pattern,local_image,data.decode('utf8')).encode('utf8')
 
 if __name__=='__main__':
     folder=root/'tmp'

@@ -12,7 +12,7 @@
 2. 点左下角 **设置与连接 → 手机与同步**。在「选择电脑的私网地址」里选电脑当前连接路由器的地址。找不到地址时，连好网络后重新进这个页面。
 3. 下图中三个按钮各有用途。需要防火墙许可时，仅允许可信专用网络。请勿把同步端口映射到公网。
 
-![连接 iPhone 的三个入口与存储估算](connect.png)
+![连接 iPhone 的三个入口与存储估算](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/connect.png)
 
 | 电脑按钮 | 在手机上做什么 |
 | --- | --- |
@@ -28,18 +28,18 @@
 
 **通过文件安装。** Windows 完整包里有 `iPhone/TimeGod.js`。把这个文件通过自己信任的传输方式存到手机。如果已经启用 Scriptable 的 iCloud 同步，在「文件 → iCloud 云盘 → Scriptable」中保存为 `TimeGod.js`。回到 Scriptable，检查是否有名为 **TimeGod** 的卡片。没有对应文件夹或卡片就用下面的方法。
 
-![完整包 iPhone 子目录中的脚本](iphone-file.png)
+![完整包 iPhone 子目录中的脚本](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/iphone-file.png)
 
 **通过网页安装。** 在电脑点 **Safari 安装**，用 iPhone 相机扫屏幕上的码。页面使用电脑生成的证书。展开电脑的 **电脑证书 SHA-256**，核对访问地址与证书指纹。无法核实身份或有异常时请停止访问，改用上面的文件安装。
 
-<p><img src="pair.png" width="46%" alt="电脑 Safari 安装码的位置"> <img src="phone-setup.png" width="44%" alt="手机上展开安装说明，可复制或下载脚本"></p>
+<p><img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/pair.png" width="46%" alt="电脑 Safari 安装码的位置"> <img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/phone-setup.png" width="44%" alt="手机上展开安装说明，可复制或下载脚本"></p>
 
 1. 手机上展开 **安装 iPhone 小组件和定时提醒**，点 **复制安装脚本**。如果只准备使用 Scriptable，这时可以跳过网页配对码。
 2. 进入 Scriptable 的脚本列表，点 **＋**。在空白编辑区粘贴脚本，点顶部名称改成 **TimeGod**，保存并关闭编辑器。注意大小写，避免额外空格和同名副本。
 3. 回电脑点 **iPhone 配对**。用相机扫描新码，点提示打开 Scriptable。如果相机无法识别，选 **相机无法识别？改用网页中转**，核对地址后点「用 Scriptable 打开」。
 4. 允许 Scriptable 访问本地网络。需要系统提醒时允许通知。看到日程清单后点 **立即同步**，核对顶部版本和最近同步时间。首次配对码单次有效，约 5 分钟后过期，失败时点 **换新码**。已配对后直接打开 TimeGod 卡片。
 
-<img src="iphone-pair.png" width="420" alt="切换到 iPhone 配对，使用一次性码并打开 Scriptable">
+<img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/iphone-pair.png" width="420" alt="切换到 iPhone 配对，使用一次性码并打开 Scriptable">
 
 ### 方式 B · 只用 Safari
 
@@ -51,13 +51,13 @@
 
 先在电脑新建一条「归还图书」待办，手机点 **立即同步**。在手机把截止时间往后改半小时，重新联网、打开两端并同步，回到电脑查看时间。这样可以同时验收下载和回传。
 
-<p><img src="mobile.png" width="35%" alt="手机七天日历与同步成功提示"> <img src="phone-prefs.png" width="47%" alt="存储估算、自动同步与提醒设置"></p>
+<p><img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/mobile.png" width="35%" alt="手机七天日历与同步成功提示"> <img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/phone-prefs.png" width="47%" alt="存储估算、自动同步与提醒设置"></p>
 
 - **存储**　在手机完整日历的 **设置与连接 → 这台手机的存储** 填天数，点 **估算占用**，最后点 **保存手机设置**。默认含今天在内近 14 天，允许 1 至 3650 天。未来提醒、生日与纪念日及其封面还会保留，未同步变更和冲突不会因缩短天数丢弃。图上数字是演示库估算值，未包含应用和系统缓存。
 - **离线**　记录先存在手机，电脑可以暂时关机。恢复同网后，保持电脑托盘运行，打开 TimeGod 触发同步。手动模式请点 **立即同步**。手机统计只覆盖已有记录。实时计时和全局配置需要连接电脑。小组件展示上一次同步后的本地副本。
 - **冲突**　两端分别改过同一条记录时，先核对两个版本，再选 **保留电脑** 或 **保留手机**。不确定先选 **稍后**。下图是两端分别把同一条演示待办改到不同时间后触发的窗口。
 
-<img src="conflict.png" width="400" alt="归还图书的时间冲突，电脑 18 点或手机 17 点半">
+<img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/conflict.png" width="400" alt="归还图书的时间冲突，电脑 18 点或手机 17 点半">
 
 ## 异地同步
 
@@ -73,7 +73,7 @@
 4. **找对电脑的地址。** 对照电脑名称，按[官方查找地址指南](https://tailscale.com/docs/concepts/ip-and-dns-addresses)查看这台电脑的 Tailscale IPv4，通常以 `100.` 开头。核对完整地址，别选成手机的地址。
 5. **在电脑上换地址。** 重新进入 TimeGod 的 **设置与连接 → 手机与同步**。在下图「选择电脑的私网地址」里选上一步查到的地址，再按下表点按钮生成新码。只改下拉框不会切换连接。电脑一次只监听一个地址，其他还在用旧地址的手机也要切换。
 
-![电脑的私网地址选择框、两种配对入口和已配对台数，测试地址已遮挡](paired-network.png)
+![电脑的私网地址选择框、两种配对入口和已配对台数，测试地址已遮挡](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/paired-network.png)
 
 | 你用的入口 | 在电脑上 | 在 iPhone 上 |
 | --- | --- | --- |
@@ -107,7 +107,7 @@
 
 | 小号纪念日，绑定已有记录 | 小号猫神，显示当前 SAN |
 | --- | --- |
-| ![选择已有生日](widget-record.png) | ![单独设置小号猫神](widget-cat.png) |
+| ![选择已有生日](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/widget-record.png) | ![单独设置小号猫神](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/widget-cat.png) |
 
 5. 在 iPhone 主屏幕长按空白处，进入编辑，选添加小组件，搜 **Scriptable**，添加两次小号 **Run Script**。分别长按每块，点 **编辑小组件**，脚本 **Script** 都选 **TimeGod**。
 6. 展开脚本列表只会看到脚本名。收起列表，找到下方的 **Parameter** 一行。左侧填 `cat`，右侧填 `days`，只填小写英文，不加引号。系统决定刷新时机。
@@ -121,7 +121,7 @@
 
 同尺寸、同内容的两块会共用这一份设计。希望显示两种内容时请使用不同的参数。日历清单只有「待办事项」时检查 **显示普通事项标题**。私密与导入记录的标题仍会隐藏。手机没收到绑定日期或封面时，先同步记录再选「跟随纪念日封面」。
 
-![大号日历清单的内容筛选、农历和标题开关](widget-calendar.png)
+![大号日历清单的内容筛选、农历和标题开关](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/widget-calendar.png)
 
 ## 5　放置猫神图标和设置提醒
 
@@ -137,7 +137,7 @@
 2. 有新版本时点顶部的 **一键更新**，也可点 **版本与更新** 手动检查。应用会核对发布签名并保留上份脚本备份。完成后重新点开卡片核对版本。原配对、缓存和组件参数保留。
 3. 需要恢复脚本时，在电脑点 **更新手机脚本**，扫码进入下图。下载完成后，在 Safari 下载列表点文件旁的放大镜。回到「文件」，将 `TimeGod.js` 移到原来的 Scriptable 文件夹，选 **替换**，检查没有多出带编号的副本。若脚本原来仅存本机，按页面展开的本机安装步骤替换原卡片的代码。操作前先同步并关闭编辑器。
 
-<img src="phone-update.png" width="350" alt="脚本下载、替换和本机安装说明">
+<img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/phone-update.png" width="350" alt="脚本下载、替换和本机安装说明">
 
 ## 连接故障排查
 

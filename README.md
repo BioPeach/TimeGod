@@ -4,7 +4,7 @@
 <p><a href="https://github.com/BioPeach/TimeGod/releases/download/v1.3.6/TimeGod-1.3.6-win-x64.zip"><strong>下载 Windows x64 完整包</strong></a>　·　<a href="#时间总结">时间总结</a>　·　<a href="#功能一览">功能一览</a>　·　<a href="#安装与升级">安装与升级</a>　·　<a href="使用说明.md">用户手册</a></p>
 </div>
 
-![TimeGod 默认七天日历，按全天时间轴展示一周的色块、待办和心情](docs/calendar.png)
+![TimeGod 默认七天日历，按全天时间轴展示一周的色块、待办和心情](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/calendar.png)
 
 **从日历开始。** 早上九点到十一点，画《城市图鉴》的地图。午后出去走走，路上吃到一份喜欢的甜点。晚上再看这一周，工作用了多少时间，留给自己的又有多少，都在同一张图上。
 
@@ -13,7 +13,7 @@
 - **放假与补班**　日历用「休」「班」区分公布的放假安排和调休上班日。普通周末没有额外标记。内置 2024 至 2027 年安排，可在设置里查看[国务院办公厅年度通知](https://www.gov.cn/zhengce/content/202611/content_7085101.htm)并检查更新。未公布的新年度不推算。
 - **迁入日历**　可从本地 `.ics`、日历归档或整理好的文本生成预览，再勾选导入。详见[日历迁移](日历迁移.md)。
 
-![放假和补班在月历上的位置](docs/holiday-strip.png)
+![放假和补班在月历上的位置](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/holiday-strip.png)
 
 > 图中是虚构项目《城市图鉴》的一周。截图来自独立演示库，首次启动是空白日历。日期与计时按北京时间处理。
 
@@ -21,7 +21,7 @@
 
 有人画画一小时就满血复活，有人画到交稿前只想躺一会儿。**每个分类的方向和分值都可以自己定。** 从「快乐与 SAN → 计分规则」开始，给自己的生活定一套合适的算法。
 
-![十档猫神随 SAN 变化](docs/san-moods.png)
+![十档猫神随 SAN 变化](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/san-moods.png)
 
 | 计分方式 | 可以怎样设 |
 | --- | --- |
@@ -34,7 +34,7 @@
 <details>
 <summary><strong>看看怎么设置每个分类的方向与每小时分值</strong></summary>
 
-![设置每小时加分、扣分和分类颜色](docs/san-rules.png)
+![设置每小时加分、扣分和分类颜色](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/san-rules.png)
 
 改规则会影响历史统计。想保留之前的结果，可以先在「设置与连接 → 数据与更新」里备份。
 
@@ -46,24 +46,24 @@
 
 | 那天的猫神 | 每一笔加减分 |
 | --- | --- |
-| ![崩溃的周三](docs/crash.png) | ![周三分值明细](docs/crash-detail.png) |
+| ![崩溃的周三](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/crash.png) | ![周三分值明细](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/crash-detail.png) |
 
 **周四还在收拾残局。** 到了周六，朋友来帮忙收拾画室，一起看了晚霞。点曲线上的表情，就能回看那一天。周、月看每天，年视图看每月平均分。没有记录的空白日期不当作零分。
 
-![演示周的真实曲线，包含低谷和高分](docs/san-trend.png)
+![演示周的真实曲线，包含低谷和高分](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/san-trend.png)
 
 <details>
 <summary><strong>展开这一周的七张心情卡，看看每一天发生了什么</strong></summary>
 
 | 日期 | 当天的一件事 | 当天 SAN |
 | --- | --- | --- |
-| 周一 · 舒心 | 早班车停运，扣了 28 分。其他事情还算顺利 | <img src="docs/mood-16.png" width="225" alt="舒心 68.8"> |
-| 周二 · 雀跃 | 两幅《城市图鉴》样张通过初审，成果奖励选了两倍 | <img src="docs/mood-17.png" width="225" alt="雀跃 113.5"> |
-| 周三 · 崩溃 | 原稿淋湿、展览取消。当天两笔糟心事合计扣了 120 分 | <img src="docs/mood-18.png" width="225" alt="崩溃 −32"> |
-| 周四 · 疲惫 | 两张原稿没能修复。那天的分数也记录了这份遗憾 | <img src="docs/mood-19.png" width="225" alt="疲惫 32.5"> |
-| 周五 · 平静 | 扫描仪出了故障，先放下手里的活 | <img src="docs/mood-20.png" width="225" alt="平静 55.5"> |
-| 周六 · 心花怒放 | 朋友帮忙收拾了画室，一起去看晚霞 | <img src="docs/mood-21.png" width="225" alt="心花怒放 125"> |
-| 周日 · 愉快 | 错过一班公交，等车时在站台画了张速写 | <img src="docs/mood-22.png" width="225" alt="愉快 82"> |
+| 周一 · 舒心 | 早班车停运，扣了 28 分。其他事情还算顺利 | <img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/mood-16.png" width="225" alt="舒心 68.8"> |
+| 周二 · 雀跃 | 两幅《城市图鉴》样张通过初审，成果奖励选了两倍 | <img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/mood-17.png" width="225" alt="雀跃 113.5"> |
+| 周三 · 崩溃 | 原稿淋湿、展览取消。当天两笔糟心事合计扣了 120 分 | <img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/mood-18.png" width="225" alt="崩溃 −32"> |
+| 周四 · 疲惫 | 两张原稿没能修复。那天的分数也记录了这份遗憾 | <img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/mood-19.png" width="225" alt="疲惫 32.5"> |
+| 周五 · 平静 | 扫描仪出了故障，先放下手里的活 | <img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/mood-20.png" width="225" alt="平静 55.5"> |
+| 周六 · 心花怒放 | 朋友帮忙收拾了画室，一起去看晚霞 | <img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/mood-21.png" width="225" alt="心花怒放 125"> |
+| 周日 · 愉快 | 错过一班公交，等车时在站台画了张速写 | <img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/mood-22.png" width="225" alt="愉快 82"> |
 
 右栏是当天全部记录结算后的分数。按时长计分时先按分钟计算，汇总后再四舍五入到一位小数。
 
@@ -71,7 +71,7 @@
 
 **有些时候，先听一句安慰就好。** 记录一件糟心事时，填入 10 分或更多扣分，猫神就会出现。点「换一句」，可以再听一句。它只在本机参考记录日期附近七天内的活动类型，例如运动、完成过的待办或小确幸。私密记录和导入项会跳过，不引用标题、备注，也不需要接入模型。
 
-<p align="center"><img src="docs/bad-day.png" width="435" alt="逐条填写扣分，猫神在旁边说一句安慰的话"></p>
+<p align="center"><img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/bad-day.png" width="435" alt="逐条填写扣分，猫神在旁边说一句安慰的话"></p>
 
 <p align="center"><strong>祝大家都有好心情</strong></p>
 
@@ -81,23 +81,23 @@
 
 《城市图鉴》的这一周共记录 **65 段日程、125 小时 53 分钟**，完成 **4 项待办**，留下 **6 件快乐或成果**。平均 SAN 为 **63.6**，单看平均值，很容易错过周三的低谷和周六的惊喜。
 
-![周总结概览，包含记录天数、日程、完成待办、快乐与成果和七天心情](docs/review.png)
+![周总结概览，包含记录天数、日程、完成待办、快乐与成果和七天心情](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/review.png)
 
 ### 时间花在哪儿了
 
 周三晚上十点到十二点，两块紫色格子格外显眼。点进色块就能看到具体事项。每格代表一小时，颜色取这一小时占时最长的分类。遇到重叠时段，同一分钟只计一次。跨过午夜的活动会分到两天。
 
-![每列一天、每格一小时。周三深夜还有两格学习记录](docs/hours.png)
+![每列一天、每格一小时。周三深夜还有两格学习记录](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/hours.png)
 
 从「时间分布」点进分类，再逐级展开项目，查看每段记录的起止时间。日视图按小时、周和月按天、年视图按月排列。想看变化，还可以对照上一周期的分类时长。
 
-![演示周的时间分布，可从分类和时间段查看记录](docs/review-distribution.png)
+![演示周的时间分布，可从分类和时间段查看记录](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/review-distribution.png)
 
 ### 哪件事值得下周再留点时间
 
 这一周做完了 4 项待办，「给插画上色」和「拍一张老桥的照片」还在清单上。旁边的「运动与习惯」记下了 5 次训练，共 3 小时 25 分钟。回看时可以给下周留一句具体的安排，比如「下次采风前，先给画稿装上防水袋」。
 
-![待办回顾中展开本期未完成的事项，右侧查看运动与习惯](docs/review-followup.png)
+![待办回顾中展开本期未完成的事项，右侧查看运动与习惯](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/review-followup.png)
 
 [查看统计口径和复盘方法](使用说明.md#时间总结) · [看每一种功能](#功能一览) · [安装与升级](#安装与升级)
 
@@ -125,7 +125,7 @@
 
 | 先输入 | 看清要写入的内容 |
 | --- | --- |
-| ![说一句并选择基准日期](docs/say.png) | ![核对日历、习惯、快乐和待办](docs/confirm.png) |
+| ![说一句并选择基准日期](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/say.png) | ![核对日历、习惯、快乐和待办](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/confirm.png) |
 
 本机解析常见中文日期、相对时间和多条记录。识别结果可逐条改、取消勾选，再确认入库。粘贴多轮对话时也能先整理。AI 模型由你另外配置，日常记录无需 API Key。
 
@@ -135,21 +135,21 @@
 
 | 给待办排优先级 | 按关键词把日程归入项目 |
 | --- | --- |
-| ![待办与提醒](docs/tasks.png) | ![为大项目设置小项目与匹配词](docs/projects.png) |
+| ![待办与提醒](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/tasks.png) | ![为大项目设置小项目与匹配词](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/projects.png) |
 
 **开始做的时候再计时。** 计时器可以跟随当前日历，或固定在一个项目上。临时被打断，可以暂停、继续或切到休息。忘了停表，也能回填结束时间。
 
-![专注计时与项目选择](docs/focus.png)
+![专注计时与项目选择](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/focus.png)
 
 **看看《城市图鉴》到底用了多久。** 项目投入共 37 小时 45 分钟，其中实地记录用了 14 小时，创作用了 9 小时 15 分钟。可以按日、周、月、年或自选日期查看。项目投入包括关联到项目的日历时段，专注实测只算计时器实际运行的时间。
 
-![打开城市图鉴，比较实地记录、创作、协作和归档的投入](docs/investment-chart.png)
+![打开城市图鉴，比较实地记录、创作、协作和归档的投入](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/investment-chart.png)
 
 **下班前回看工作日志。** 选择哪些分类计入工时，按项目展开每一段记录。手记可以补充当天进度，不额外增加时长。导出当天时先看预览，再选择纯文本或 Word，默认排除私密记录、导入记录和备注。
 
 | 按项目回看工作日志 | 核对当天要带走的内容 |
 | --- | --- |
-| ![工作日志](docs/logs.png) | ![当天日志预览](docs/log-day.png) |
+| ![工作日志](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/logs.png) | ![当天日志预览](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/log-day.png) |
 
 ## 给日常习惯和重要日子留个位置
 
@@ -157,11 +157,11 @@
 
 | 习惯月历 | 运动记录 |
 | --- | --- |
-| ![习惯打卡](docs/habits.png) | ![运动卡片和记录](docs/fitness.png) |
+| ![习惯打卡](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/habits.png) | ![运动卡片和记录](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/fitness.png) |
 
 **生日与纪念日。** 公历、农历生日按年重复，支持闰月。出生日期与距离下一次生日的天数分别显示。旅行倒计时过了出发日，就变成已经过去的天数。可以自动配图，挑一张预设，也可以用自己的照片。
 
-![重要日的封面、生日、正计时和倒计时](docs/anniversary.png)
+![重要日的封面、生日、正计时和倒计时](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/anniversary.png)
 
 ## 电脑记全量，手机轻装出门
 
@@ -169,7 +169,7 @@
 
 | 手机七天日历 | 数据占用按实际记录估算 | 两端改了同一条，自己选 |
 | --- | --- | --- |
-| ![移动日历](docs/mobile.png) | ![手机保留天数](docs/phone-prefs.png) | ![冲突选择](docs/conflict.png) |
+| ![移动日历](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/mobile.png) | ![手机保留天数](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/phone-prefs.png) | ![冲突选择](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/conflict.png) |
 
 - 手机默认保留近 14 天、未来提醒、生日与纪念日及封面。缩短保留期只影响手机缓存。断网能继续记，待传和冲突项会保留。
 - 两端打开、同网可达时自动同步，也能点「立即同步」。**手机用流量、电脑在家**时，可按[异地同步图解](docs/mobile.md#异地同步)用 Tailscale 连接。Safari 的提醒依赖页面打开，Scriptable 可以调度本地通知。
@@ -181,17 +181,17 @@
 
 | 绑定已有生日，跟随记录封面 | 同一张封面用于横版 |
 | --- | --- |
-| ![小号生日组件](docs/widget-record.png) | ![中号横版倒计时](docs/widget-medium.png) |
+| ![小号生日组件](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/widget-record.png) | ![中号横版倒计时](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/widget-medium.png) |
 
 可以调整背景、照片遮罩、主题色、字重、文字颜色和日期显示。日程清单能选筛选范围、农历、时制和条数。自选照片请先考虑谁能看见屏幕。
 
 <details>
 <summary><strong>展开查看猫神、背景预设、清单与桌面多选</strong></summary>
 
-![小号猫神](docs/widget-cat.png)
-![五种纪念日封面](docs/widget-design.png)
-![日历清单](docs/widget-calendar.png)
-![同时选择多个同尺寸组件](docs/widget-slots.png)
+![小号猫神](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/widget-cat.png)
+![五种纪念日封面](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/widget-design.png)
+![日历清单](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/widget-calendar.png)
+![同时选择多个同尺寸组件](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/widget-slots.png)
 
 </details>
 
@@ -199,7 +199,7 @@
 
 六套配色可以直接用，也能自己调主题色、背景深浅、猫神底图浓度和字号。浅色、深色或跟随系统都可以。Windows 的任务栏、托盘和桌面快捷方式可以跟随今日 SAN 切换猫神。iPhone 主屏幕快捷方式使用固定图标，想看随分数变化的猫神，可以放一块 `cat` 小组件。
 
-![主题、对比色、背景、字号与实时预览](docs/appearance.png)
+![主题、对比色、背景、字号与实时预览](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/appearance.png)
 
 **常用快捷键**　按 **N** 新建、**Q** 说一句、**Ctrl + K** 搜索，按 **Ctrl** 滚动滚轮缩放时间轴。左右方向键切换日历、日志或总结的日期。
 
@@ -226,7 +226,7 @@
 2. 双击 **掌控时间的神.exe**，保留旁边的文件和子目录。要放到桌面可以创建快捷方式。
 3. 按 **N** 新建一条测试记录。关掉窗口后，托盘猫神仍负责提醒和连接。双击猫神重新打开，检查刚保存的记录。
 
-<p align="center"><img src="docs/archive.png" width="42%" alt="下载包和解压后的文件夹">　<img src="docs/unpack.png" width="27%" alt="解压目录中的主程序"></p>
+<p align="center"><img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/archive.png" width="42%" alt="下载包和解压后的文件夹">　<img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/unpack.png" width="27%" alt="解压目录中的主程序"></p>
 
 [安装图解和常见问题](docs/install.md)
 
@@ -237,7 +237,7 @@
 
 **从 1.2.4 升级要用完整 ZIP。** 先备份，再从托盘完全退出。把新版解压到新目录，启动前按[同机迁移图解](docs/install.md#同一台电脑升级)复制数据。保留原目录，等记录、配置和提醒核对完再处理。换电脑时请走[换机流程](docs/install.md#换电脑或账户)。
 
-![本机数据与备份入口](docs/backup.png)
+![本机数据与备份入口](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/backup.png)
 
 「设置与连接 → 数据与更新」可设置自动更新。默认只检查本机文件夹，按需填入 GitHub 发布地址。手机脚本单独更新，电脑升级后先同步到待同步为 0，再点 TimeGod 清单中的 **一键更新**。
 
@@ -252,7 +252,7 @@
 2. 把完整包中的 `iPhone/TimeGod.js` 保存到 Scriptable，保留 **TimeGod** 这个名字。在电脑点 **iPhone 配对**，用相机扫描自己电脑的新码，打开原卡片。
 3. 手机点 **立即同步**，新增一条测试待办，到电脑确认。将两块小号组件都选为 TimeGod，在 **Parameter** 分别填 `cat` 和 `days`。
 
-<img src="docs/iphone-pair.png" width="420" alt="桌面端 iPhone 配对入口，码已遮挡">
+<img src="https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/iphone-pair.png" width="420" alt="桌面端 iPhone 配对入口，码已遮挡">
 
 [逐步安装、通知、图标和小组件设置](docs/mobile.md)
 
@@ -265,7 +265,7 @@
 2. 重新进入电脑的 **设置与连接 → 手机与同步**。选这台电脑在 Tailscale 里的 IPv4，通常以 `100.` 开头。用这个地址生成新码，按原入口配对。
 3. 电脑保持唤醒并运行 TimeGod。关掉手机 Wi-Fi，通过蜂窝数据新增待办，再到电脑修改标题，检查手机是否收到。电脑暂时离线时先在原入口记录，恢复连接后再同步。
 
-![已配对后的连接状态，测试地址已遮挡](docs/paired-network.png)
+![已配对后的连接状态，测试地址已遮挡](https://gcore.jsdelivr.net/gh/BioPeach/TimeGod@v1.3.6/docs/paired-network.png)
 
 [看异地同步图解、回切局域网与故障排查](docs/mobile.md#异地同步)
 
